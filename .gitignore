@@ -1,16 +1,30 @@
-# Dependencies
-node_modules/
-
-# Build output
-dist/
-
-# Environment variables & secrets
+# Environment & Secrets
 .env
 .env.local
 .env.*.local
+*.pem
+*.key
+mcp_config.json
 
-# Logs & OS files
+# Dependencies & Caches
+node_modules/
+.npm/
+.eslintcache
+.vite/
+
+# Build & Test Artifacts
+dist/
+build/
+playwright-report/
+test-results/
+coverage/
+
+# Logs
 *.log
 npm-debug.log*
+
+# OS & Editor Files
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
