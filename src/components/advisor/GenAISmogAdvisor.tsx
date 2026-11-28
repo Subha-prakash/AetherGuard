@@ -1,10 +1,11 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, memo, useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AdvisorConversationItem,
   AdvisorRecommendation,
   HouseholdProfile,
   LiveAqiData,
 } from '../../types/aetherguard';
+import type { AcceptedSwapItem } from '../../utils/impactCalculator';
 import { sanitizePlainText } from '../../utils/sanitize';
 
 interface GenAISmogAdvisorProps {
@@ -13,6 +14,8 @@ interface GenAISmogAdvisorProps {
   aqiData: LiveAqiData | null;
   initialPrompt?: string | null;
   onClearInitialPrompt?: () => void;
+  acceptedSwapIds: ReadonlySet<string>;
+  onToggleAcceptSwap: (swap: AcceptedSwapItem) => void;
 }
 
 const QUICK_CHIPS = [
@@ -42,12 +45,14 @@ const INITIAL_HISTORY: AdvisorConversationItem[] = [
   },
 ];
 
-export function GenAISmogAdvisor({
+export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
   profile,
   onUpdateProfile,
   aqiData,
   initialPrompt,
   onClearInitialPrompt,
+  acceptedSwapIds,
+  onToggleAcceptSwap,
 }: GenAISmogAdvisorProps) {
   const [promptInput, setPromptInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,80 +60,99 @@ export function GenAISmogAdvisor({
   const [history, setHistory] = useState<AdvisorConversationItem[]>(INITIAL_HISTORY);
   const [draftProfile, setDraftProfile] = useState<HouseholdProfile>(profile);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const submitPrompt = async (rawText: string) => {
-    const cleanPrompt = sanitizePlainText(rawText);
-    if (!cleanPrompt || loading) return;
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
-    setLoading(true);
-    setErrorMsg(null);
-    setPromptInput('');
+  const submitPrompt = useCallback(
+    async (rawText: string) => {
+      const cleanPrompt = sanitizePlainText(rawText);
+      if (!cleanPrompt) return;
 
-    try {
-      const res = await fetch('/api/advisor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: cleanPrompt,
-          householdProfile: profile,
-          liveAqiData: aqiData,
-        }),
-      });
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-      if (!res.ok) {
-        throw new Error(`Advisor service responded with ${res.status}`);
+      setLoading(true);
+      setErrorMsg(null);
+      setPromptInput('');
+
+      try {
+        const res = await fetch('/api/advisor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            prompt: cleanPrompt,
+            householdProfile: profile,
+            liveAqiData: aqiData,
+          }),
+        });
+
+        if (!res.ok) {
+          throw new Error(`Advisor service responded with ${res.status}`);
+        }
+
+        const json = (await res.json()) as {
+          recommendation: AdvisorRecommendation;
+          source: 'gemini' | 'fallback';
+          cached?: boolean;
+        };
+
+        const rec = json.recommendation;
+        const sanitizedRec: AdvisorRecommendation = {
+          currentHabit: sanitizePlainText(rec.currentHabit),
+          lowEmissionAlternative: sanitizePlainText(rec.lowEmissionAlternative),
+          exposureSavedUgM3: Number(rec.exposureSavedUgM3) || 0,
+          emissionsAvoidedKg: Number(rec.emissionsAvoidedKg) || 0,
+          costTier:
+            rec.costTier === 'Free' || rec.costTier === 'Low-Cost' || rec.costTier === 'Upgrade'
+              ? rec.costTier
+              : 'Free',
+          effortLevel:
+            rec.effortLevel === 'Low' || rec.effortLevel === 'Medium' || rec.effortLevel === 'High'
+              ? rec.effortLevel
+              : 'Low',
+          physiologicalExplanation: sanitizePlainText(rec.physiologicalExplanation),
+        };
+
+        setHistory((prev) => [
+          {
+            id: `adv-${Date.now()}`,
+            prompt: cleanPrompt,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            recommendation: sanitizedRec,
+            source: json.source,
+            cached: Boolean(json.cached),
+          },
+          ...prev,
+        ]);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'Could not reach the Gemini Advisor endpoint. Please try again.'
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
-
-      const json = (await res.json()) as {
-        recommendation: AdvisorRecommendation;
-        source: 'gemini' | 'fallback';
-      };
-
-      const rec = json.recommendation;
-      const sanitizedRec: AdvisorRecommendation = {
-        currentHabit: sanitizePlainText(rec.currentHabit),
-        lowEmissionAlternative: sanitizePlainText(rec.lowEmissionAlternative),
-        exposureSavedUgM3: Number(rec.exposureSavedUgM3) || 0,
-        emissionsAvoidedKg: Number(rec.emissionsAvoidedKg) || 0,
-        costTier:
-          rec.costTier === 'Free' || rec.costTier === 'Low-Cost' || rec.costTier === 'Upgrade'
-            ? rec.costTier
-            : 'Free',
-        effortLevel:
-          rec.effortLevel === 'Low' || rec.effortLevel === 'Medium' || rec.effortLevel === 'High'
-            ? rec.effortLevel
-            : 'Low',
-        physiologicalExplanation: sanitizePlainText(rec.physiologicalExplanation),
-      };
-
-      setHistory((prev) => [
-        {
-          id: `adv-${Date.now()}`,
-          prompt: cleanPrompt,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          recommendation: sanitizedRec,
-          source: json.source,
-        },
-        ...prev,
-      ]);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Could not reach the Gemini Advisor endpoint. Please try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [profile, aqiData]
+  );
 
   useEffect(() => {
     if (initialPrompt) {
       void submitPrompt(initialPrompt);
       onClearInitialPrompt?.();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialPrompt]);
+  }, [initialPrompt, submitPrompt, onClearInitialPrompt]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -157,16 +181,17 @@ export function GenAISmogAdvisor({
     <div className="flex flex-col gap-space-lg" data-testid="genai-smog-advisor">
       {/* Household Profile Context Pills */}
       <section aria-label="Household Environmental Profile" className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h1 className="text-sm font-bold text-on-surface-variant flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="font-display text-lg font-bold text-on-surface flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">
               tune
             </span>
             Active Household Context
           </h1>
           <span className="text-xs text-tertiary font-bold flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-tertiary" aria-hidden="true" />
-            Calibrated to AQI {aqiData?.aqi ?? 168}
+            {aqiData?.neighborhoodName ?? 'Downtown Metro'} · AQI {aqiData?.aqi ?? 168} (
+            {aqiData?.smogContext ?? 'Winter inversion'})
           </span>
         </div>
 
@@ -214,9 +239,7 @@ export function GenAISmogAdvisor({
         </div>
       </section>
 
-      {/* Main Grid: Prompt & Quick Chips + Live AI Responses */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
-        {/* Left 5 cols: Prompt Input + Quick Action Chips */}
         <section
           aria-label="Ask GenAI Smog Advisor"
           className="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-space-md sm:p-space-lg border border-outline-variant/50 flex flex-col gap-space-md shadow-sm"
@@ -268,7 +291,10 @@ export function GenAISmogAdvisor({
 
           <div className="flex flex-col gap-2">
             <span className="text-xs font-bold text-on-surface flex items-center gap-1">
-              <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[16px] text-primary"
+                aria-hidden="true"
+              >
                 bolt
               </span>
               One-Tap Scenarios
@@ -292,14 +318,17 @@ export function GenAISmogAdvisor({
           </div>
 
           <p className="text-[11px] text-on-surface-variant flex items-center gap-1.5 pt-1">
-            <span className="material-symbols-outlined text-[14px] text-tertiary" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-[14px] text-tertiary"
+              aria-hidden="true"
+            >
               lock
             </span>
-            All AI outputs are sanitized and contextualized without transmitting your street address.
+            All AI outputs are sanitized and contextualized without transmitting your street
+            address.
           </p>
         </section>
 
-        {/* Right 7 cols: Live AI Comparison Cards (aria-live="polite") */}
         <section
           aria-label="AI Habit vs Low-Emission Alternative Recommendations"
           aria-live="polite"
@@ -329,123 +358,147 @@ export function GenAISmogAdvisor({
             </div>
           )}
 
-          {history.map((item) => (
-            <article
-              key={item.id}
-              data-testid="advisor-comparison-card"
-              className="bg-surface-container-lowest rounded-2xl p-space-md sm:p-space-lg border border-outline-variant/50 shadow-sm flex flex-col gap-space-md"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-col">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                    Scenario · {item.timestamp}
-                  </span>
-                  <h3 className="font-display font-bold text-base text-on-surface">
-                    {item.prompt}
-                  </h3>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant text-xs font-bold">
-                  {item.source === 'gemini' ? 'Gemini 2.5 Flash' : 'Calibrated Advisory'}
-                </span>
-              </div>
-
-              {/* Current Habit vs. Low-Emission Alternative */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-xs font-bold text-error">
-                    <span className="flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                        close
-                      </span>
-                      Current Habit
+          {history.map((item) => {
+            const isAdopted = acceptedSwapIds.has(item.id);
+            return (
+              <article
+                key={item.id}
+                data-testid="advisor-comparison-card"
+                className="bg-surface-container-lowest rounded-2xl p-space-md sm:p-space-lg border border-outline-variant/50 shadow-sm flex flex-col gap-space-md"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-col">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                      Scenario · {item.timestamp} {item.cached ? '· Cached' : ''}
                     </span>
-                    <span>Higher Exposure</span>
+                    <h3 className="font-display font-bold text-base text-on-surface">
+                      {item.prompt}
+                    </h3>
                   </div>
-                  <p className="text-sm text-on-surface leading-snug">
-                    {item.recommendation.currentHabit}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant text-xs font-bold">
+                      {item.source === 'gemini' ? 'Gemini 2.5 Flash' : 'Calibrated Advisory'}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid={`adopt-swap-${item.id}`}
+                      aria-pressed={isAdopted}
+                      onClick={() =>
+                        onToggleAcceptSwap({
+                          id: item.id,
+                          title: item.prompt,
+                          exposureSavedUgM3: item.recommendation.exposureSavedUgM3,
+                          emissionsAvoidedKg: item.recommendation.emissionsAvoidedKg,
+                        })
+                      }
+                      className={`min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors ${
+                        isAdopted
+                          ? 'bg-tertiary text-on-tertiary'
+                          : 'bg-surface-container text-primary hover:bg-surface-container-high'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                        {isAdopted ? 'check_circle' : 'add_task'}
+                      </span>
+                      <span>{isAdopted ? 'Adopted' : 'Adopt Swap'}</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-surface-container border-2 border-primary-container/60 flex flex-col gap-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-primary">
-                    <span className="flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                        check_circle
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between text-xs font-bold text-error">
+                      <span className="flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                          close
+                        </span>
+                        Current Habit
                       </span>
-                      Low-Emission Alternative
+                      <span>Higher Exposure</span>
+                    </div>
+                    <p className="text-sm text-on-surface leading-snug">
+                      {item.recommendation.currentHabit}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-surface-container border-2 border-primary-container/60 flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-primary">
+                      <span className="flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                          check_circle
+                        </span>
+                        Low-Emission Alternative
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary text-[10px]">
+                        Recommended
+                      </span>
+                    </div>
+                    <p className="text-sm font-medium text-on-surface leading-snug">
+                      {item.recommendation.lowEmissionAlternative}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
+                    <span className="block text-[11px] text-on-surface-variant font-medium">
+                      Exposure Saved
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary text-[10px]">
-                      Recommended
+                    <span className="text-sm font-bold text-tertiary tabular-nums">
+                      -{item.recommendation.exposureSavedUgM3} µg/m³
                     </span>
                   </div>
-                  <p className="text-sm font-medium text-on-surface leading-snug">
-                    {item.recommendation.lowEmissionAlternative}
-                  </p>
-                </div>
-              </div>
-
-              {/* Quantified Metrics Row */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
-                  <span className="block text-[11px] text-on-surface-variant font-medium">
-                    Exposure Saved
-                  </span>
-                  <span className="text-sm font-bold text-tertiary tabular-nums">
-                    -{item.recommendation.exposureSavedUgM3} µg/m³
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
-                  <span className="block text-[11px] text-on-surface-variant font-medium">
-                    Emissions Avoided
-                  </span>
-                  <span className="text-sm font-bold text-primary tabular-nums">
-                    {item.recommendation.emissionsAvoidedKg} kg CO₂e
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
-                  <span className="block text-[11px] text-on-surface-variant font-medium">
-                    Cost Tier
-                  </span>
-                  <span className="text-sm font-bold text-on-surface">
-                    {item.recommendation.costTier}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
-                  <span className="block text-[11px] text-on-surface-variant font-medium">
-                    Effort Level
-                  </span>
-                  <span className="text-sm font-bold text-on-surface">
-                    {item.recommendation.effortLevel}
-                  </span>
-                </div>
-              </div>
-
-              {/* Expandable Physiological Explanation */}
-              <details className="group rounded-xl bg-surface-container-low">
-                <summary className="min-h-[44px] px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs font-bold text-on-surface select-none">
-                  <span className="flex items-center gap-1.5 text-on-surface-variant group-open:text-primary">
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                      science
+                  <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
+                    <span className="block text-[11px] text-on-surface-variant font-medium">
+                      Emissions Avoided
                     </span>
-                    Why This Matters (Physiological &amp; Atmospheric Science)
-                  </span>
-                  <span
-                    className="material-symbols-outlined text-[18px] text-outline transition-transform group-open:rotate-180"
-                    aria-hidden="true"
-                  >
-                    expand_more
-                  </span>
-                </summary>
-                <div className="px-3.5 pb-3.5 pt-1 text-xs text-on-surface-variant leading-relaxed">
-                  {item.recommendation.physiologicalExplanation}
+                    <span className="text-sm font-bold text-primary tabular-nums">
+                      {item.recommendation.emissionsAvoidedKg} kg CO₂e
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
+                    <span className="block text-[11px] text-on-surface-variant font-medium">
+                      Cost Tier
+                    </span>
+                    <span className="text-sm font-bold text-on-surface">
+                      {item.recommendation.costTier}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
+                    <span className="block text-[11px] text-on-surface-variant font-medium">
+                      Effort Level
+                    </span>
+                    <span className="text-sm font-bold text-on-surface">
+                      {item.recommendation.effortLevel}
+                    </span>
+                  </div>
                 </div>
-              </details>
-            </article>
-          ))}
+
+                <details className="group rounded-xl bg-surface-container-low">
+                  <summary className="min-h-[44px] px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs font-bold text-on-surface select-none">
+                    <span className="flex items-center gap-1.5 text-on-surface-variant group-open:text-primary">
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        science
+                      </span>
+                      Why This Matters (Physiological &amp; Atmospheric Science)
+                    </span>
+                    <span
+                      className="material-symbols-outlined text-[18px] text-outline transition-transform group-open:rotate-180"
+                      aria-hidden="true"
+                    >
+                      expand_more
+                    </span>
+                  </summary>
+                  <div className="px-3.5 pb-3.5 pt-1 text-xs text-on-surface-variant leading-relaxed">
+                    {item.recommendation.physiologicalExplanation}
+                  </div>
+                </details>
+              </article>
+            );
+          })}
         </section>
       </div>
 
-      {/* Native <dialog> for editing Household Profile */}
       <dialog
         ref={dialogRef}
         aria-labelledby="profile-dialog-title"
@@ -547,4 +600,4 @@ export function GenAISmogAdvisor({
       </dialog>
     </div>
   );
-}
+});

@@ -20,22 +20,23 @@ describe('AetherGuard Application', () => {
 
     expect(screen.getByTestId('aqi-numeric-value')).toHaveTextContent('168');
     expect(screen.getByTestId('aqi-severity-pill')).toHaveTextContent('Unhealthy');
+    expect(screen.getByTestId('household-impact-simulator')).toBeInTheDocument();
   });
 
-  it('navigates between tabs and renders GenAISmogAdvisor, IndoorAirQualityHub, and CommunityActionHub', async () => {
+  it('navigates between lazy-loaded tabs and renders GenAISmogAdvisor, IndoorAirQualityHub, and CommunityActionHub', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByTestId('desktop-nav-ai-smog-advisor'));
-    expect(screen.getByTestId('genai-smog-advisor')).toBeInTheDocument();
+    expect(await screen.findByTestId('genai-smog-advisor')).toBeInTheDocument();
     expect(screen.getByTestId('advisor-response-region')).toHaveAttribute('aria-live', 'polite');
 
     fireEvent.click(screen.getByTestId('desktop-nav-home-iaq-hub'));
-    expect(screen.getByTestId('indoor-iaq-hub')).toBeInTheDocument();
+    expect(await screen.findByTestId('indoor-iaq-hub')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('room-tab-kitchen'));
     expect(screen.getByTestId('room-panel-kitchen')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('desktop-nav-community-impact'));
-    expect(screen.getByTestId('community-action-hub')).toBeInTheDocument();
+    expect(await screen.findByTestId('community-action-hub')).toBeInTheDocument();
   });
 
   it('toggles neighborhood-level coordinate fuzzing and persists consent when accepted', async () => {

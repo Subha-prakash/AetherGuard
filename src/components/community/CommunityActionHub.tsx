@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 
 type DirectoryCategory = 'all' | 'shelters' | 'transit' | 'heating' | 'workshops';
 
@@ -12,7 +12,6 @@ interface DirectoryItem {
   metricTitle: string;
   metricSub: string;
   tags: string[];
-  actionLabel: string;
 }
 
 const DIRECTORY_ITEMS: DirectoryItem[] = [
@@ -26,7 +25,6 @@ const DIRECTORY_ITEMS: DirectoryItem[] = [
     metricTitle: 'AQI 14 Inside',
     metricSub: 'vs 168 Ambient',
     tags: ['HEPA-Grade HVAC', 'Free N95 Masks', 'Full ADA Access'],
-    actionLabel: 'Navigate',
   },
   {
     id: 'dir-transit',
@@ -38,7 +36,6 @@ const DIRECTORY_ITEMS: DirectoryItem[] = [
     metricTitle: '-55% PM2.5',
     metricSub: 'vs Drive Alone',
     tags: ['Air-Curtained Stops', '4.2 kg CO₂ Saved/trip', 'Free on Inversion Days'],
-    actionLabel: 'Timetable',
   },
   {
     id: 'dir-workshop',
@@ -50,7 +47,6 @@ const DIRECTORY_ITEMS: DirectoryItem[] = [
     metricTitle: '$0 Kit',
     metricSub: 'Sponsored',
     tags: ['Free for Low-Income Homes', '30-min Simple Build', 'Kid-Friendly'],
-    actionLabel: 'RSVP Free',
   },
   {
     id: 'dir-heating',
@@ -62,7 +58,6 @@ const DIRECTORY_ITEMS: DirectoryItem[] = [
     metricTitle: 'Up to $2,400',
     metricSub: 'Winter Rebate',
     tags: ['Induction Loaner Kits', 'Zero Indoor NO2', 'Renter Grants'],
-    actionLabel: 'Check Eligibility',
   },
 ];
 
@@ -74,7 +69,7 @@ const CATEGORIES: { id: DirectoryCategory; label: string; icon: string }[] = [
   { id: 'workshops', label: 'DIY Workshops', icon: 'build' },
 ];
 
-export function CommunityActionHub() {
+export const CommunityActionHub = memo(function CommunityActionHub() {
   const [activeCategory, setActiveCategory] = useState<DirectoryCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [pledged, setPledged] = useState(false);
@@ -93,14 +88,13 @@ export function CommunityActionHub() {
     });
   }, [activeCategory, searchQuery]);
 
-  const handleShare = () => {
+  const handleShare = useCallback(() => {
     setCopiedBadge(true);
     setTimeout(() => setCopiedBadge(false), 2000);
-  };
+  }, []);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter" data-testid="community-action-hub">
-      {/* Left 5 cols: Collective Impact Tracker + Vanguard Badge + Pledge */}
       <div className="lg:col-span-5 flex flex-col gap-space-md">
         <section
           data-testid="community-hero-banner"
@@ -114,7 +108,10 @@ export function CommunityActionHub() {
               Collective Action
             </span>
             <span className="inline-flex items-center gap-1 text-on-surface-variant text-xs font-semibold tabular-nums">
-              <span className="material-symbols-outlined text-[16px] text-tertiary" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[16px] text-tertiary"
+                aria-hidden="true"
+              >
                 group
               </span>
               3,420 Active Homes
@@ -123,7 +120,10 @@ export function CommunityActionHub() {
 
           <div>
             <p className="text-xs font-semibold text-on-surface-variant flex items-center gap-1">
-              <span className="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[15px] text-primary"
+                aria-hidden="true"
+              >
                 location_on
               </span>
               Maplewood &amp; Downtown District
@@ -140,7 +140,10 @@ export function CommunityActionHub() {
           <div className="bg-surface-container-lowest/90 rounded-xl p-3 flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-xs">
               <span className="text-on-surface font-semibold flex items-center gap-1">
-                <span className="material-symbols-outlined text-[15px] text-tertiary" aria-hidden="true">
+                <span
+                  className="material-symbols-outlined text-[15px] text-tertiary"
+                  aria-hidden="true"
+                >
                   target
                 </span>
                 Goal: -25% Peak January Smog
@@ -157,7 +160,10 @@ export function CommunityActionHub() {
 
           <div className="grid grid-cols-3 gap-2">
             <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
-              <span className="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-primary text-[20px]"
+                aria-hidden="true"
+              >
                 commute
               </span>
               <span className="font-display font-bold text-base text-on-surface tabular-nums">
@@ -166,7 +172,10 @@ export function CommunityActionHub() {
               <span className="text-[10px] text-on-surface-variant">kg CO₂ Transit</span>
             </div>
             <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
-              <span className="material-symbols-outlined text-tertiary text-[20px]" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-tertiary text-[20px]"
+                aria-hidden="true"
+              >
                 heat_pump
               </span>
               <span className="font-display font-bold text-base text-tertiary tabular-nums">
@@ -175,7 +184,10 @@ export function CommunityActionHub() {
               <span className="text-[10px] text-on-surface-variant">kg Smoke Avoided</span>
             </div>
             <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
-              <span className="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-secondary text-[20px]"
+                aria-hidden="true"
+              >
                 air_purifier
               </span>
               <span className="font-display font-bold text-base text-secondary tabular-nums">
@@ -186,7 +198,6 @@ export function CommunityActionHub() {
           </div>
         </section>
 
-        {/* Personal Vanguard Badge */}
         <section
           data-testid="community-share-cards"
           className="bg-surface-container-lowest rounded-2xl p-space-md border border-outline-variant/50 shadow-sm flex items-center justify-between gap-3"
@@ -222,11 +233,13 @@ export function CommunityActionHub() {
           </button>
         </section>
 
-        {/* Winter Inversion Mutual Pledge */}
         <section className="bg-surface-container-high rounded-2xl p-space-md flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-bold text-base text-on-surface flex items-center gap-2">
-              <span className="material-symbols-outlined text-tertiary text-[22px]" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-tertiary text-[22px]"
+                aria-hidden="true"
+              >
                 energy_savings_leaf
               </span>
               Winter Inversion Mutual Pledge
@@ -236,8 +249,8 @@ export function CommunityActionHub() {
             </span>
           </div>
           <p className="text-xs text-on-surface-variant leading-relaxed">
-            Commit to zero wood-burning and switching two morning car trips to Electric Line 8 during
-            temperature inversion advisories.
+            Commit to zero wood-burning and switching two morning car trips to Electric Line 8
+            during temperature inversion advisories.
           </p>
           <button
             type="button"
@@ -256,8 +269,10 @@ export function CommunityActionHub() {
         </section>
       </div>
 
-      {/* Right 7 cols: Filterable Local Clean-Air Directory */}
-      <section className="lg:col-span-7 flex flex-col gap-space-md" aria-label="Clean Swaps Directory">
+      <section
+        className="lg:col-span-7 flex flex-col gap-space-md"
+        aria-label="Clean Swaps Directory"
+      >
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-bold text-xl text-on-surface">
@@ -272,7 +287,6 @@ export function CommunityActionHub() {
           </p>
         </div>
 
-        {/* Search Input */}
         <div className="relative">
           <label htmlFor="directory-search" className="visually-hidden">
             Search clean air shelters, transit, and workshops
@@ -306,7 +320,6 @@ export function CommunityActionHub() {
           )}
         </div>
 
-        {/* Category Filter Tabs */}
         <div
           role="tablist"
           aria-label="Directory Categories"
@@ -337,7 +350,6 @@ export function CommunityActionHub() {
           })}
         </div>
 
-        {/* Directory Cards */}
         <div className="flex flex-col gap-space-sm" data-testid="directory-card-list">
           {filteredItems.map((item) => (
             <article
@@ -380,4 +392,4 @@ export function CommunityActionHub() {
       </section>
     </div>
   );
-}
+});

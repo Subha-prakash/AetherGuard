@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import type { LiveAqiData } from '../../types/aetherguard';
 
 interface IndoorAirQualityHubProps {
@@ -159,7 +159,9 @@ const ROOMS: RoomConfig[] = [
   },
 ];
 
-export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
+export const IndoorAirQualityHub = memo(function IndoorAirQualityHub({
+  aqiData,
+}: IndoorAirQualityHubProps) {
   const [selectedRoom, setSelectedRoom] = useState<RoomId>('living');
   const [checkedHacks, setCheckedHacks] = useState<Record<string, boolean>>({
     'lv-1': true,
@@ -168,16 +170,18 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
 
   const outdoorAqi = aqiData?.aqi ?? 168;
   const indoorAvg = 25;
-  const ratio = (outdoorAqi / indoorAvg).toFixed(1);
-  const currentRoom = ROOMS.find((r) => r.id === selectedRoom) ?? ROOMS[0];
+  const ratio = useMemo(() => (outdoorAqi / indoorAvg).toFixed(1), [outdoorAqi]);
+  const currentRoom = useMemo(
+    () => ROOMS.find((r) => r.id === selectedRoom) ?? ROOMS[0],
+    [selectedRoom]
+  );
 
-  const toggleHack = (id: string) => {
+  const toggleHack = useCallback((id: string) => {
     setCheckedHacks((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  }, []);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter" data-testid="indoor-iaq-hub">
-      {/* Left 5 cols: Sanctuary Status + Ventilation Window Scheduler */}
       <div className="lg:col-span-5 flex flex-col gap-space-md">
         <section
           aria-labelledby="iaq-status-heading"
@@ -185,15 +189,24 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-[22px]" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-primary text-[22px]"
+                aria-hidden="true"
+              >
                 shield
               </span>
-              <h1 id="iaq-status-heading" className="font-display font-bold text-lg text-on-surface">
+              <h1
+                id="iaq-status-heading"
+                className="font-display font-bold text-lg text-on-surface"
+              >
                 Home IAQ Sanctuary
               </h1>
             </div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary text-on-tertiary text-[11px] font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-on-tertiary-container" aria-hidden="true" />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"
+                aria-hidden="true"
+              />
               SEALED &amp; SAFE
             </span>
           </div>
@@ -201,7 +214,10 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
           <div className="grid grid-cols-2 gap-space-sm">
             <div className="flex flex-col p-3 rounded-xl bg-surface-container-lowest">
               <span className="text-xs text-on-surface-variant font-semibold flex items-center gap-1">
-                <span className="material-symbols-outlined text-[15px] text-tertiary" aria-hidden="true">
+                <span
+                  className="material-symbols-outlined text-[15px] text-tertiary"
+                  aria-hidden="true"
+                >
                   home
                 </span>
                 Indoor Avg
@@ -217,7 +233,10 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
 
             <div className="flex flex-col p-3 rounded-xl bg-surface-container-lowest">
               <span className="text-xs text-on-surface-variant font-semibold flex items-center gap-1">
-                <span className="material-symbols-outlined text-[15px] text-error" aria-hidden="true">
+                <span
+                  className="material-symbols-outlined text-[15px] text-error"
+                  aria-hidden="true"
+                >
                   cloud
                 </span>
                 Outdoor City
@@ -228,7 +247,9 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
                 </span>
                 <span className="text-xs text-on-surface-variant">AQI</span>
               </div>
-              <span className="text-xs text-error font-medium">Inversion Smog</span>
+              <span className="text-xs text-error font-medium">
+                {aqiData?.smogContext ?? 'Inversion Smog'}
+              </span>
             </div>
           </div>
 
@@ -243,7 +264,6 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
           </div>
         </section>
 
-        {/* Ventilation Window Scheduler */}
         <section
           aria-labelledby="ventilation-scheduler-title"
           data-testid="ventilation-scheduler"
@@ -251,10 +271,16 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-secondary text-[20px]"
+                aria-hidden="true"
+              >
                 air
               </span>
-              <h2 id="ventilation-scheduler-title" className="font-display font-bold text-lg text-on-surface">
+              <h2
+                id="ventilation-scheduler-title"
+                className="font-display font-bold text-lg text-on-surface"
+              >
                 Ventilation Scheduler
               </h2>
             </div>
@@ -271,7 +297,10 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
               </span>
             </div>
             <div className="flex items-center gap-1.5 bg-secondary-fixed text-on-secondary-fixed px-3 py-1.5 rounded-full">
-              <span className="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[16px] text-secondary"
+                aria-hidden="true"
+              >
                 timer
               </span>
               <span className="text-xs font-bold">15-Min Flush Window</span>
@@ -288,21 +317,48 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
               viewBox="0 0 320 90"
             >
               <rect fill="#39b8fd" fillOpacity="0.14" height="74" rx="4" width="60" x="160" y="6" />
-              <line stroke="#006591" strokeDasharray="2 2" strokeWidth="1.5" x1="160" x2="160" y1="6" y2="80" />
-              <line stroke="#006591" strokeDasharray="2 2" strokeWidth="1.5" x1="220" x2="220" y1="6" y2="80" />
+              <line
+                stroke="#006591"
+                strokeDasharray="2 2"
+                strokeWidth="1.5"
+                x1="160"
+                x2="160"
+                y1="6"
+                y2="80"
+              />
+              <line
+                stroke="#006591"
+                strokeDasharray="2 2"
+                strokeWidth="1.5"
+                x1="220"
+                x2="220"
+                y1="6"
+                y2="80"
+              />
               <path
                 d="M 0,20 C 80,24 120,62 190,62 C 240,62 270,30 320,26"
                 stroke="#ba1a1a"
                 strokeLinecap="round"
                 strokeWidth="2.5"
               />
-              <line stroke="#006242" strokeDasharray="3 3" strokeWidth="2" x1="0" x2="320" y1="74" y2="74" />
+              <line
+                stroke="#006242"
+                strokeDasharray="3 3"
+                strokeWidth="2"
+                x1="0"
+                x2="320"
+                y1="74"
+                y2="74"
+              />
               <circle cx="190" cy="62" fill="#006242" r="5" />
             </svg>
           </div>
 
           <div className="p-3 rounded-xl bg-surface-container flex items-start gap-2.5">
-            <span className="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5"
+              aria-hidden="true"
+            >
               tips_and_updates
             </span>
             <div>
@@ -318,7 +374,6 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
         </section>
       </div>
 
-      {/* Right 7 cols: Room-by-Room Diagnostic Checklist across Budget Tiers */}
       <section
         aria-labelledby="room-diagnostics-title"
         className="lg:col-span-7 flex flex-col gap-space-md"
@@ -328,14 +383,16 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
             <span className="material-symbols-outlined text-primary text-[22px]" aria-hidden="true">
               tune
             </span>
-            <h2 id="room-diagnostics-title" className="font-display font-bold text-lg text-on-surface">
+            <h2
+              id="room-diagnostics-title"
+              className="font-display font-bold text-lg text-on-surface"
+            >
               Room Diagnostics &amp; Budget-Tiered Hacks
             </h2>
           </div>
           <span className="text-xs text-tertiary font-bold">3 Tiers Active</span>
         </div>
 
-        {/* Room Selector Tabs */}
         <div
           role="tablist"
           aria-label="Select Room Diagnostics"
@@ -375,7 +432,6 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
           })}
         </div>
 
-        {/* Active Room Panel */}
         <div
           role="tabpanel"
           data-testid={`room-panel-${currentRoom.id}`}
@@ -383,7 +439,10 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
         >
           <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-sm flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-tertiary text-[26px]" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-tertiary text-[26px]"
+                aria-hidden="true"
+              >
                 energy_savings_leaf
               </span>
               <div>
@@ -393,7 +452,10 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
                 <p className="text-xs text-on-surface-variant">{currentRoom.subtitle}</p>
               </div>
             </div>
-            <span className="material-symbols-outlined text-tertiary text-[24px]" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-tertiary text-[24px]"
+              aria-hidden="true"
+            >
               verified
             </span>
           </div>
@@ -414,9 +476,9 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
 
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-col gap-1">
-                    <h4 className="font-display font-bold text-base text-on-surface">
+                    <h3 className="font-display font-bold text-base text-on-surface">
                       {hack.title}
-                    </h4>
+                    </h3>
                     <p className="text-xs text-on-surface-variant leading-relaxed">
                       {hack.description}
                     </p>
@@ -451,4 +513,4 @@ export function IndoorAirQualityHub({ aqiData }: IndoorAirQualityHubProps) {
       </section>
     </div>
   );
-}
+});

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { DEFAULT_PROFILE } from '../constants/airQuality';
 import type { HouseholdProfile } from '../types/aetherguard';
 
 const PROFILE_STORAGE_KEY = 'aetherguard_household_profile_v1';
@@ -6,19 +7,12 @@ const CONSENT_STORAGE_KEY = 'aetherguard_storage_consent_v1';
 
 export type ConsentStatus = 'pending' | 'granted' | 'declined';
 
-export const DEFAULT_PROFILE: HouseholdProfile = {
-  housingType: '3rd Floor Apartment',
-  vulnerableMembers: '2 Kids (4 & 7, Mild Asthma)',
-  heatingAndCooking: 'Gas Stove & Radiators',
-  commuteMode: 'Public Transit Commuter',
-};
-
 function loadInitialConsent(): ConsentStatus {
   try {
     const saved = localStorage.getItem(CONSENT_STORAGE_KEY);
     if (saved === 'granted' || saved === 'declined') return saved;
   } catch {
-    // Ignore storage errors
+    // Ignore storage access errors
   }
   return 'pending';
 }
@@ -30,7 +24,8 @@ function loadInitialProfile(consent: ConsentStatus): HouseholdProfile {
     if (!raw) return DEFAULT_PROFILE;
     const parsed = JSON.parse(raw) as Partial<HouseholdProfile>;
     return {
-      housingType: typeof parsed.housingType === 'string' ? parsed.housingType : DEFAULT_PROFILE.housingType,
+      housingType:
+        typeof parsed.housingType === 'string' ? parsed.housingType : DEFAULT_PROFILE.housingType,
       vulnerableMembers:
         typeof parsed.vulnerableMembers === 'string'
           ? parsed.vulnerableMembers
@@ -39,13 +34,17 @@ function loadInitialProfile(consent: ConsentStatus): HouseholdProfile {
         typeof parsed.heatingAndCooking === 'string'
           ? parsed.heatingAndCooking
           : DEFAULT_PROFILE.heatingAndCooking,
-      commuteMode: typeof parsed.commuteMode === 'string' ? parsed.commuteMode : DEFAULT_PROFILE.commuteMode,
+      commuteMode:
+        typeof parsed.commuteMode === 'string' ? parsed.commuteMode : DEFAULT_PROFILE.commuteMode,
     };
   } catch {
     return DEFAULT_PROFILE;
   }
 }
 
+/**
+ * Manages household sensitivity profile and explicit consent before persisting to localStorage.
+ */
 export function useLocalProfile() {
   const [consentStatus, setConsentStatus] = useState<ConsentStatus>(() => loadInitialConsent());
   const [profile, setProfile] = useState<HouseholdProfile>(() =>

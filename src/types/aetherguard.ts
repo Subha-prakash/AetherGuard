@@ -1,8 +1,5 @@
 export type ActiveTab =
-  | 'command-dashboard'
-  | 'ai-smog-advisor'
-  | 'home-iaq-hub'
-  | 'community-impact';
+  'command-dashboard' | 'ai-smog-advisor' | 'home-iaq-hub' | 'community-impact';
 
 export interface ForecastPoint {
   time: string;
@@ -15,6 +12,7 @@ export interface NeighborhoodOption {
   id: string;
   name: string;
   district: string;
+  smogContext: string;
   lat: number;
   lng: number;
 }
@@ -30,6 +28,7 @@ export interface LiveAqiData {
   inversionLiftTime: string;
   goldenWindow: string;
   neighborhoodName: string;
+  smogContext: string;
   coordinates: {
     lat: number;
     lng: number;
@@ -64,4 +63,5 @@ export interface AdvisorConversationItem {
   timestamp: string;
   recommendation: AdvisorRecommendation;
   source: 'gemini' | 'fallback';
+  cached?: boolean;
 }

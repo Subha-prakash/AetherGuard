@@ -11,7 +11,13 @@ export function sanitizePlainText(input: unknown): string {
     ALLOWED_ATTR: [],
     KEEP_CONTENT: true,
   });
-  return cleaned.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+  return Array.from(cleaned)
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 32 && code !== 127;
+    })
+    .join('')
+    .trim();
 }
 
 /**

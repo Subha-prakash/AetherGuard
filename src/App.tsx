@@ -1,12 +1,28 @@
-import { useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { TopStatusBar } from './components/layout/TopStatusBar';
 import { HyperlocalDashboard } from './components/dashboard/HyperlocalDashboard';
-import { GenAISmogAdvisor } from './components/advisor/GenAISmogAdvisor';
-import { IndoorAirQualityHub } from './components/iaq/IndoorAirQualityHub';
-import { CommunityActionHub } from './components/community/CommunityActionHub';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { AQI_THRESHOLDS } from './constants/airQuality';
 import { useAirQuality } from './hooks/useAirQuality';
 import { useLocalProfile } from './hooks/useLocalProfile';
 import type { ActiveTab } from './types/aetherguard';
+import {
+  BASE_ROUTINE_ACTIONS,
+  calculateCumulativeImpact,
+  type AcceptedSwapItem,
+} from './utils/impactCalculator';
+
+const GenAISmogAdvisor = lazy(() =>
+  import('./components/advisor/GenAISmogAdvisor').then((m) => ({ default: m.GenAISmogAdvisor }))
+);
+const IndoorAirQualityHub = lazy(() =>
+  import('./components/iaq/IndoorAirQualityHub').then((m) => ({ default: m.IndoorAirQualityHub }))
+);
+const CommunityActionHub = lazy(() =>
+  import('./components/community/CommunityActionHub').then((m) => ({
+    default: m.CommunityActionHub,
+  }))
+);
 
 const MOBILE_NAV: { id: ActiveTab; label: string; icon: string }[] = [
   { id: 'command-dashboard', label: 'Command', icon: 'speed' },
@@ -15,10 +31,29 @@ const MOBILE_NAV: { id: ActiveTab; label: string; icon: string }[] = [
   { id: 'community-impact', label: 'Community', icon: 'diversity_3' },
 ];
 
+function PanelSkeleton() {
+  return (
+    <div
+      data-testid="panel-lazy-skeleton"
+      aria-busy="true"
+      aria-label="Loading panel"
+      className="min-h-[420px] rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-space-lg animate-pulse flex flex-col gap-4"
+    >
+      <div className="h-6 w-56 bg-surface-container-high rounded" />
+      <div className="h-36 w-full bg-surface-container-low rounded-xl" />
+      <div className="h-36 w-full bg-surface-container-low rounded-xl" />
+    </div>
+  );
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('command-dashboard');
   const [emergencyAlertEnabled, setEmergencyAlertEnabled] = useState(true);
   const [pendingAdvisorPrompt, setPendingAdvisorPrompt] = useState<string | null>(null);
+  const [completedRoutineIds, setCompletedRoutineIds] = useState<Set<string>>(
+    () => new Set(BASE_ROUTINE_ACTIONS.slice(0, 3).map((a) => a.id))
+  );
+  const [acceptedSwaps, setAcceptedSwaps] = useState<AcceptedSwapItem[]>([]);
 
   const {
     data: aqiData,
@@ -33,10 +68,52 @@ export default function App() {
 
   const { profile, updateProfile, consentStatus, grantConsent, declineConsent } = useLocalProfile();
 
-  const handleAskAdvisorFromDashboard = (prompt: string) => {
+  const handleAskAdvisorFromDashboard = useCallback((prompt: string) => {
     setPendingAdvisorPrompt(prompt);
     setActiveTab('ai-smog-advisor');
-  };
+  }, []);
+
+  const handleToggleEmergencyAlert = useCallback(() => {
+    setEmergencyAlertEnabled((v) => !v);
+  }, []);
+
+  const handleToggleFuzz = useCallback(() => {
+    setFuzzEnabled((v) => !v);
+  }, [setFuzzEnabled]);
+
+  const handleToggleRoutineAction = useCallback((id: string) => {
+    setCompletedRoutineIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleAcceptSwap = useCallback((swap: AcceptedSwapItem) => {
+    setAcceptedSwaps((prev) => {
+      const exists = prev.some((item) => item.id === swap.id);
+      return exists ? prev.filter((item) => item.id !== swap.id) : [...prev, swap];
+    });
+  }, []);
+
+  const acceptedSwapIds = useMemo(() => new Set(acceptedSwaps.map((s) => s.id)), [acceptedSwaps]);
+
+  const impactSummary = useMemo(
+    () => calculateCumulativeImpact(completedRoutineIds, acceptedSwaps, aqiData?.aqi ?? 168),
+    [completedRoutineIds, acceptedSwaps, aqiData?.aqi]
+  );
+
+  const handleClearInitialPrompt = useCallback(() => {
+    setPendingAdvisorPrompt(null);
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    void refresh();
+  }, [refresh]);
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
@@ -55,12 +132,11 @@ export default function App() {
         selectedNeighborhoodId={selectedNeighborhoodId}
         onSelectNeighborhood={setSelectedNeighborhoodId}
         emergencyAlertEnabled={emergencyAlertEnabled}
-        onToggleEmergencyAlert={() => setEmergencyAlertEnabled((v) => !v)}
+        onToggleEmergencyAlert={handleToggleEmergencyAlert}
         fuzzEnabled={fuzzEnabled}
-        onToggleFuzz={() => setFuzzEnabled((v) => !v)}
+        onToggleFuzz={handleToggleFuzz}
       />
 
-      {/* Explicit Consent Banner before saving household profile to localStorage */}
       {consentStatus === 'pending' && (
         <aside
           aria-label="Privacy and Local Storage Consent"
@@ -69,7 +145,10 @@ export default function App() {
         >
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 text-xs text-on-surface">
-              <span className="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[20px] text-primary shrink-0"
+                aria-hidden="true"
+              >
                 shield_lock
               </span>
               <p className="leading-relaxed">
@@ -100,8 +179,7 @@ export default function App() {
         </aside>
       )}
 
-      {/* Emergency Smog Alert Banner */}
-      {emergencyAlertEnabled && (aqiData?.aqi ?? 0) >= 150 && (
+      {emergencyAlertEnabled && (aqiData?.aqi ?? 0) >= AQI_THRESHOLDS.EMERGENCY_ALERT_MIN && (
         <div
           role="alert"
           data-testid="emergency-smog-banner"
@@ -109,12 +187,15 @@ export default function App() {
         >
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 text-xs font-semibold">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-error shrink-0" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[18px] text-error shrink-0"
+                aria-hidden="true"
+              >
                 warning
               </span>
               <span>
-                Winter Inversion Advisory: AQI {aqiData?.aqi} in {aqiData?.neighborhoodName}. Keep
-                windows sealed until {aqiData?.goldenWindow}.
+                Winter Inversion Advisory: AQI {aqiData?.aqi} in {aqiData?.neighborhoodName} (
+                {aqiData?.smogContext}). Keep windows sealed until {aqiData?.goldenWindow}.
               </span>
             </div>
           </div>
@@ -126,29 +207,37 @@ export default function App() {
         tabIndex={-1}
         className="flex-1 w-full max-w-7xl mx-auto px-margin-mobile md:px-gutter lg:px-margin py-6 pb-24 md:pb-10 focus:outline-none"
       >
-        {activeTab === 'command-dashboard' && (
-          <HyperlocalDashboard
-            aqiData={aqiData}
-            loading={aqiLoading}
-            onRefresh={() => void refresh()}
-            onNavigateTab={setActiveTab}
-            onAskAdvisor={handleAskAdvisorFromDashboard}
-          />
-        )}
-        {activeTab === 'ai-smog-advisor' && (
-          <GenAISmogAdvisor
-            profile={profile}
-            onUpdateProfile={updateProfile}
-            aqiData={aqiData}
-            initialPrompt={pendingAdvisorPrompt}
-            onClearInitialPrompt={() => setPendingAdvisorPrompt(null)}
-          />
-        )}
-        {activeTab === 'home-iaq-hub' && <IndoorAirQualityHub aqiData={aqiData} />}
-        {activeTab === 'community-impact' && <CommunityActionHub />}
+        <ErrorBoundary>
+          <Suspense fallback={<PanelSkeleton />}>
+            {activeTab === 'command-dashboard' && (
+              <HyperlocalDashboard
+                aqiData={aqiData}
+                loading={aqiLoading}
+                onRefresh={handleRefresh}
+                onNavigateTab={setActiveTab}
+                onAskAdvisor={handleAskAdvisorFromDashboard}
+                completedRoutineIds={completedRoutineIds}
+                onToggleRoutineAction={handleToggleRoutineAction}
+                impactSummary={impactSummary}
+              />
+            )}
+            {activeTab === 'ai-smog-advisor' && (
+              <GenAISmogAdvisor
+                profile={profile}
+                onUpdateProfile={updateProfile}
+                aqiData={aqiData}
+                initialPrompt={pendingAdvisorPrompt}
+                onClearInitialPrompt={handleClearInitialPrompt}
+                acceptedSwapIds={acceptedSwapIds}
+                onToggleAcceptSwap={handleToggleAcceptSwap}
+              />
+            )}
+            {activeTab === 'home-iaq-hub' && <IndoorAirQualityHub aqiData={aqiData} />}
+            {activeTab === 'community-impact' && <CommunityActionHub />}
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
-      {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-xl border-t border-outline-variant/60 shadow-[0_-2px_12px_rgba(0,0,0,0.05)]"

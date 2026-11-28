@@ -61,7 +61,10 @@ export function TopStatusBar({
                   AetherGuard
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary-container/15 text-tertiary text-[10px] font-bold tracking-wider">
-                  <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" aria-hidden="true" />
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"
+                    aria-hidden="true"
+                  />
                   AI LIVE
                 </span>
               </div>
@@ -72,7 +75,10 @@ export function TopStatusBar({
           </div>
 
           {/* Desktop Navigation */}
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-1 bg-surface-container-low p-1 rounded-xl">
+          <nav
+            aria-label="Primary"
+            className="hidden md:flex items-center gap-1 bg-surface-container-low p-1 rounded-xl"
+          >
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -144,7 +150,10 @@ export function TopStatusBar({
               Select neighborhood
             </label>
             <div className="inline-flex items-center gap-1.5 bg-surface-container rounded-full px-3 min-h-[44px]">
-              <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[18px] text-primary"
+                aria-hidden="true"
+              >
                 near_me
               </span>
               <select
@@ -186,14 +195,18 @@ export function TopStatusBar({
 
           <div className="flex items-center gap-2 text-xs text-on-surface-variant font-medium">
             <span className="inline-flex items-center gap-1">
-              <span className="material-symbols-outlined text-[15px] text-secondary" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-[15px] text-secondary"
+                aria-hidden="true"
+              >
                 layers
               </span>
               {aqiData?.inversionActive ? 'Inversion Active' : 'Air Mixing Clear'}
             </span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
-              Source: {aqiData?.source === 'mock' ? 'Simulated Telemetry' : aqiData?.source ?? 'Live'}
+              Source:{' '}
+              {aqiData?.source === 'mock' ? 'Simulated Telemetry' : (aqiData?.source ?? 'Live')}
             </span>
           </div>
         </div>

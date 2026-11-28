@@ -1,3 +1,5 @@
+import { AQI_THRESHOLDS } from '../constants/airQuality';
+
 export interface AqiSeverityMeta {
   tier: 'Good' | 'Moderate' | 'Sensitive' | 'Unhealthy' | 'Hazardous';
   label: string;
@@ -10,11 +12,11 @@ export interface AqiSeverityMeta {
 }
 
 /**
- * Maps numeric AQI to WCAG 2.1 AA+ (>= 4.5:1) color + text + icon metadata.
+ * Maps numeric AQI to WCAG 2.1 AA+ (>= 4.5:1) color, text label, and icon metadata.
  * Never relies on color alone to convey severity.
  */
 export function getAqiSeverity(aqi: number): AqiSeverityMeta {
-  if (aqi <= 50) {
+  if (aqi <= AQI_THRESHOLDS.GOOD_MAX) {
     return {
       tier: 'Good',
       label: 'Good',
@@ -26,7 +28,7 @@ export function getAqiSeverity(aqi: number): AqiSeverityMeta {
       whoMultiple: 'Within WHO Guideline',
     };
   }
-  if (aqi <= 100) {
+  if (aqi <= AQI_THRESHOLDS.MODERATE_MAX) {
     return {
       tier: 'Moderate',
       label: 'Moderate',
@@ -38,7 +40,7 @@ export function getAqiSeverity(aqi: number): AqiSeverityMeta {
       whoMultiple: '1.5x WHO Limit',
     };
   }
-  if (aqi <= 150) {
+  if (aqi <= AQI_THRESHOLDS.SENSITIVE_MAX) {
     return {
       tier: 'Sensitive',
       label: 'Sensitive Groups',
@@ -50,7 +52,7 @@ export function getAqiSeverity(aqi: number): AqiSeverityMeta {
       whoMultiple: '2.4x WHO Limit',
     };
   }
-  if (aqi <= 200) {
+  if (aqi <= AQI_THRESHOLDS.UNHEALTHY_MAX) {
     return {
       tier: 'Unhealthy',
       label: 'Unhealthy',
