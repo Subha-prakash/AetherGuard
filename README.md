@@ -1,32 +1,23 @@
 # AetherGuard — GenAI Winter Smog & Urban Air Quality Assistant
 
-AetherGuard is a full-stack React + TypeScript + Node.js/Express web application designed around the **Atmospheric Clarity** design system ([`DESIGN.md`](./DESIGN.md)). It combines hyperlocal air quality telemetry, privacy-preserving coordinate fuzzing, a Gemini-powered smog lifestyle advisor, indoor air quality (IAQ) diagnostics, and neighborhood collective action tracking.
+AetherGuard is a full-stack React + TypeScript + Node.js/Express + Vercel Serverless application built on the **Atmospheric Clarity** design system ([`DESIGN.md`](./DESIGN.md)).
 
-## Features
+## Architecture
 
-- **Hyperlocal Command Dashboard (`src/components/dashboard/HyperlocalDashboard.tsx`):**
-  - Live AQI hero gauge with radial SVG arc, `tabular-nums` metrics, and triple-redundant severity indicators (color + text label + icon).
-  - PM2.5, PM10, temperature, and humidity breakdown with 24-hour smog dispersion forecast.
-  - Personalized Daily Routine Timeline and Daily Protected Health scorecards.
-- **GenAI Smog & Lifestyle Advisor (`src/components/advisor/GenAISmogAdvisor.tsx`):**
-  - Household profile context pills with an accessible native `<dialog>` editor.
-  - Structured **Current Habit vs. Low-Emission Alternative** comparison cards powered by `POST /api/advisor` (`gemini-2.5-flash` via `@google/genai`), with `aria-live="polite"` announcements and `DOMPurify` output sanitization.
-- **Indoor Air Quality Hub (`src/components/iaq/IndoorAirQualityHub.tsx`):**
-  - Indoor vs. outdoor AQI differential, Ventilation Window Scheduler, and room-by-room diagnostic checklist across Free, Low-Cost DIY, and Smart Automation tiers.
-- **Community Action Hub (`src/components/community/CommunityActionHub.tsx`):**
-  - Neighborhood Collective Impact Tracker, Personal Vanguard badge, Mutual Pledge toggle, and searchable/filterable Clean Swaps Directory.
-- **Privacy & Accessibility:**
-  - Neighborhood-level coordinate fuzzing (2 decimal places, ~500m) toggleable in the header.
-  - Explicit local-storage consent banner before saving household preferences.
-  - WCAG 2.1 AA+ contrast pairs, skip-to-content link, visible `:focus-visible` outlines, and `44x44px` minimum touch targets.
+- **Frontend (`src/`):**
+  - `src/App.tsx`: Lazy-loaded view orchestration (`React.lazy` + `<Suspense>` + `<ErrorBoundary>`), skip-to-content navigation, and local-storage consent banner.
+  - `src/components/layout/TopStatusBar.tsx`: Live AQI badge (`AqiBadge`), neighborhood selector, emergency smog alert toggle, and ±500m coordinate fuzzing toggle.
+  - `src/components/dashboard/`: `HyperlocalDashboard`, `AqiHeroCard`, `DispersionChart`, `ImpactSimulatorCard`, and `RoutineTimeline`.
+  - `src/components/advisor/`: `GenAISmogAdvisor`, `RecommendationCard`, and accessible native `<dialog>` `ProfileDialog`.
+  - `src/components/iaq/`: `IndoorAirQualityHub` and `VentilationScheduler` across Free, Low-Cost DIY, and Smart Automation tiers.
+  - `src/components/community/`: `CommunityActionHub`, `CollectiveImpactBanner`, and `CleanSwapsDirectory`.
+  - `src/hooks/`: `useAirQuality` (10-minute in-memory TTL cache, `AbortController`, 2-decimal-place coordinate fuzzing) and `useLocalProfile`.
+- **Backend (`server/` & `api/`):**
+  - `server/advisorService.ts`: Shared input sanitization, SHA-256-keyed 10-minute TTL cache, `@google/genai` (`gemini-2.5-flash`) structured JSON generation, and deterministic fallback.
+  - `server/index.ts`: Express server with `helmet` CSP headers, strict CORS allowlisting, `express-rate-limit`, and `16kb` JSON payload limit.
+  - `api/advisor.ts` & `api/health.ts`: Vercel Serverless Function endpoints for production deployment.
 
-## Tech Stack
-
-- **Frontend:** Vite, React 18, TypeScript, Tailwind CSS, DOMPurify
-- **Backend:** Node.js, Express, `@google/genai` (`gemini-2.5-flash`)
-- **Testing:** Vitest, React Testing Library, jsdom
-
-## Getting Started
+## Setup & Local Development
 
 1. **Install dependencies:**
    ```sh
@@ -34,24 +25,26 @@ AetherGuard is a full-stack React + TypeScript + Node.js/Express web application
    ```
 
 2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and add your keys:
+   Copy `.env.example` to `.env`:
    ```sh
    cp .env.example .env
    ```
-   - `GEMINI_API_KEY`: Server-side Gemini API key (never exposed to the client). If omitted, `/api/advisor` uses a calibrated deterministic fallback.
-   - `VITE_AIR_QUALITY_API_KEY`: Optional Google Maps Air Quality or OpenWeatherMap Air Pollution API key. If omitted, the app uses realistic winter inversion mock telemetry.
+   - `GEMINI_API_KEY`: Server-side Gemini API key (optional locally; deterministic fallback activates if unset).
+   - `VITE_AIR_QUALITY_API_KEY`: Optional Google Maps Air Quality or OpenWeatherMap Air Pollution API key (falls back to winter inversion telemetry when unset).
    - `VITE_AIR_QUALITY_PROVIDER`: `openweather` (default) or `google`.
+   - `CORS_ORIGIN`: Comma-separated allowed origins for the Express server (defaults to `http://localhost:5173,http://127.0.0.1:5173`).
 
-3. **Run the development servers (Express API + Vite):**
+3. **Run local dev servers (Express + Vite):**
    ```sh
    npm run dev
    ```
-   - Frontend: `http://localhost:5173`
-   - Backend API: `http://localhost:3001`
 
-## Scripts
+## Quality, Testing & Coverage
 
-- `npm run dev` — Start both Express (`server/index.ts`) and Vite (`vite`) concurrently
-- `npm run build` — Build production frontend bundle into `dist/`
-- `npm run typecheck` — Run TypeScript typechecking (`tsc --noEmit`)
-- `npm test` — Run Vitest unit tests
+- `npm run typecheck` — Strict TypeScript check (`tsc --noEmit`)
+- `npm run lint` — Zero-warning ESLint check (`eslint . --max-warnings=0`)
+- `npm run format:check` — Prettier formatting verification
+- `npm test` — Run Vitest unit & integration suite
+- `npm run test:coverage` — Run Vitest with v8 coverage report
+- `npm run test:e2e` — Run Playwright Chromium end-to-end tests (desktop + mobile `375x812`)
+- `npm run build` — Build production Vite bundle into `dist/`
