@@ -110,6 +110,15 @@ function buildCacheKey(ctx: AdvisorPromptContext): string {
   return crypto.createHash('sha256').update(payload).digest('hex');
 }
 
+function readCachedAdvisor(cacheKey: string): AdvisorServiceResult | null {
+  const cached = advisorCache.get(cacheKey);
+  if (!cached || cached.expiresAt <= Date.now()) return null;
+  return {
+    status: 200,
+    body: { recommendation: cached.recommendation, source: cached.source, cached: true },
+  };
+}
+
 /**
  * Validates, caches, and resolves an advisor request via the active AI provider
  * (`AI_PROVIDER=gemini` or `AI_PROVIDER=local`).
@@ -121,19 +130,14 @@ export async function resolveAdvisorRequest(
   const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as AdvisorRequestBody;
   const prompt = sanitizeInputString(body.prompt, 500);
 
-  if (prompt.length < 3) {
-    return { status: 400, body: { error: 'Prompt must be between 3 and 500 characters.' } };
+  if (prompt.length < 3 || prompt.length > 300) {
+    return { status: 400, body: { error: 'Prompt must be between 3 and 300 characters.' } };
   }
 
   const ctx = parseNormalizedContext(prompt, body);
   const cacheKey = buildCacheKey(ctx);
-  const cached = advisorCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return {
-      status: 200,
-      body: { recommendation: cached.recommendation, source: cached.source, cached: true },
-    };
-  }
+  const cached = readCachedAdvisor(cacheKey);
+  if (cached) return cached;
 
   const result = await getAdvisorRecommendation(ctx, rawApiKey);
   if (result.source !== 'fallback' || !rawApiKey) {

@@ -10,18 +10,56 @@ interface CollectiveImpactBannerProps {
   lastLoggedBenefit: string | null;
 }
 
+function CommunityStatGrid({
+  communityCo2Kg,
+  communityPmSavedKg,
+}: {
+  communityCo2Kg: number;
+  communityPmSavedKg: number;
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
+        <span className="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">
+          commute
+        </span>
+        <span
+          data-testid="community-co2-total"
+          className="font-display font-bold text-base text-on-surface tabular-nums"
+        >
+          {communityCo2Kg.toLocaleString()}
+        </span>
+        <span className="text-[10px] text-on-surface-variant">kg CO₂ Transit</span>
+      </div>
+      <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
+        <span className="material-symbols-outlined text-tertiary text-[20px]" aria-hidden="true">
+          heat_pump
+        </span>
+        <span
+          data-testid="community-smoke-total"
+          className="font-display font-bold text-base text-tertiary tabular-nums"
+        >
+          {communityPmSavedKg.toFixed(1)}
+        </span>
+        <span className="text-[10px] text-on-surface-variant">kg Smoke Avoided</span>
+      </div>
+      <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
+        <span className="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">
+          air_purifier
+        </span>
+        <span className="font-display font-bold text-base text-secondary tabular-nums">412</span>
+        <span className="text-[10px] text-on-surface-variant">Safe Shelters</span>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Displays neighborhood collective impact metrics paired with personal contribution deltas.
  */
-export const CollectiveImpactBanner = memo(function CollectiveImpactBanner({
-  activeHomes,
-  smogReductionPct,
-  communityCo2Kg,
-  communityPmSavedKg,
-  personalCo2Kg,
-  personalPmUgM3,
-  lastLoggedBenefit,
-}: CollectiveImpactBannerProps) {
+export const CollectiveImpactBanner = memo(function CollectiveImpactBanner(
+  props: CollectiveImpactBannerProps
+) {
   return (
     <section
       data-testid="community-hero-banner"
@@ -41,7 +79,7 @@ export const CollectiveImpactBanner = memo(function CollectiveImpactBanner({
           <span className="material-symbols-outlined text-[16px] text-tertiary" aria-hidden="true">
             group
           </span>
-          {activeHomes.toLocaleString()} Active Homes
+          {props.activeHomes.toLocaleString()} Active Homes
         </span>
       </div>
 
@@ -52,65 +90,36 @@ export const CollectiveImpactBanner = memo(function CollectiveImpactBanner({
             data-testid="community-smog-reduction"
             className="text-tertiary font-extrabold tabular-nums"
           >
-            -{smogReductionPct.toFixed(1)}%
+            -{props.smogReductionPct.toFixed(1)}%
           </span>
         </h1>
         <p className="text-xs text-on-surface-variant mt-1">
           Personal logged impact:{' '}
           <strong data-testid="personal-community-co2" className="text-on-surface tabular-nums">
-            {personalCo2Kg.toFixed(1)} kg CO₂e
+            {props.personalCo2Kg.toFixed(1)} kg CO₂e
           </strong>{' '}
           &amp;{' '}
           <strong data-testid="personal-community-pm" className="text-tertiary tabular-nums">
-            {personalPmUgM3} µg/m³ PM2.5
+            {props.personalPmUgM3} µg/m³ PM2.5
           </strong>{' '}
           avoided this month.
         </p>
       </div>
 
-      {lastLoggedBenefit && (
+      {props.lastLoggedBenefit && (
         <div
           role="status"
           data-testid="community-benefit-banner"
           className="p-3 rounded-xl bg-tertiary-container text-on-tertiary text-xs leading-relaxed"
         >
-          <strong>Community Air Benefit:</strong> {lastLoggedBenefit}
+          <strong>Community Air Benefit:</strong> {props.lastLoggedBenefit}
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
-        <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
-          <span className="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">
-            commute
-          </span>
-          <span
-            data-testid="community-co2-total"
-            className="font-display font-bold text-base text-on-surface tabular-nums"
-          >
-            {communityCo2Kg.toLocaleString()}
-          </span>
-          <span className="text-[10px] text-on-surface-variant">kg CO₂ Transit</span>
-        </div>
-        <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
-          <span className="material-symbols-outlined text-tertiary text-[20px]" aria-hidden="true">
-            heat_pump
-          </span>
-          <span
-            data-testid="community-smoke-total"
-            className="font-display font-bold text-base text-tertiary tabular-nums"
-          >
-            {communityPmSavedKg.toFixed(1)}
-          </span>
-          <span className="text-[10px] text-on-surface-variant">kg Smoke Avoided</span>
-        </div>
-        <div className="flex flex-col items-center p-2.5 rounded-xl bg-surface-container-lowest text-center">
-          <span className="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">
-            air_purifier
-          </span>
-          <span className="font-display font-bold text-base text-secondary tabular-nums">412</span>
-          <span className="text-[10px] text-on-surface-variant">Safe Shelters</span>
-        </div>
-      </div>
+      <CommunityStatGrid
+        communityCo2Kg={props.communityCo2Kg}
+        communityPmSavedKg={props.communityPmSavedKg}
+      />
     </section>
   );
 });

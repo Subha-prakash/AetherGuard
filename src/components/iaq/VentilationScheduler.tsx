@@ -4,6 +4,57 @@ interface VentilationSchedulerProps {
   goldenWindow: string;
 }
 
+function VentilationCurveSvg() {
+  return (
+    <div className="w-full aspect-[16/5] min-h-[96px]">
+      <svg
+        role="img"
+        aria-label="Ventilation curve comparing outdoor AQI dip during afternoon against flat safe indoor AQI baseline"
+        className="w-full h-full"
+        fill="none"
+        preserveAspectRatio="none"
+        viewBox="0 0 320 90"
+      >
+        <rect fill="#39b8fd" fillOpacity="0.14" height="74" rx="4" width="60" x="160" y="6" />
+        <line
+          stroke="#006591"
+          strokeDasharray="2 2"
+          strokeWidth="1.5"
+          x1="160"
+          x2="160"
+          y1="6"
+          y2="80"
+        />
+        <line
+          stroke="#006591"
+          strokeDasharray="2 2"
+          strokeWidth="1.5"
+          x1="220"
+          x2="220"
+          y1="6"
+          y2="80"
+        />
+        <path
+          d="M 0,20 C 80,24 120,62 190,62 C 240,62 270,30 320,26"
+          stroke="#ba1a1a"
+          strokeLinecap="round"
+          strokeWidth="2.5"
+        />
+        <line
+          stroke="#006242"
+          strokeDasharray="3 3"
+          strokeWidth="2"
+          x1="0"
+          x2="320"
+          y1="74"
+          y2="74"
+        />
+        <circle cx="190" cy="62" fill="#006242" r="5" />
+      </svg>
+    </div>
+  );
+}
+
 /**
  * Displays the optimal cross-ventilation window and outdoor-vs-indoor AQI curve.
  */
@@ -48,52 +99,7 @@ export const VentilationScheduler = memo(function VentilationScheduler({
         </div>
       </div>
 
-      <div className="w-full aspect-[16/5] min-h-[96px]">
-        <svg
-          role="img"
-          aria-label="Ventilation curve comparing outdoor AQI dip during afternoon against flat safe indoor AQI baseline"
-          className="w-full h-full"
-          fill="none"
-          preserveAspectRatio="none"
-          viewBox="0 0 320 90"
-        >
-          <rect fill="#39b8fd" fillOpacity="0.14" height="74" rx="4" width="60" x="160" y="6" />
-          <line
-            stroke="#006591"
-            strokeDasharray="2 2"
-            strokeWidth="1.5"
-            x1="160"
-            x2="160"
-            y1="6"
-            y2="80"
-          />
-          <line
-            stroke="#006591"
-            strokeDasharray="2 2"
-            strokeWidth="1.5"
-            x1="220"
-            x2="220"
-            y1="6"
-            y2="80"
-          />
-          <path
-            d="M 0,20 C 80,24 120,62 190,62 C 240,62 270,30 320,26"
-            stroke="#ba1a1a"
-            strokeLinecap="round"
-            strokeWidth="2.5"
-          />
-          <line
-            stroke="#006242"
-            strokeDasharray="3 3"
-            strokeWidth="2"
-            x1="0"
-            x2="320"
-            y1="74"
-            y2="74"
-          />
-          <circle cx="190" cy="62" fill="#006242" r="5" />
-        </svg>
-      </div>
+      <VentilationCurveSvg />
 
       <div className="p-3 rounded-xl bg-surface-container flex items-start gap-2.5">
         <span

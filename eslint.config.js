@@ -24,6 +24,7 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': 'error',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       complexity: ['error', 8],
+      'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
     },
   }
 );

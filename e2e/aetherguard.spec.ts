@@ -37,6 +37,8 @@ test.describe('AetherGuard End-to-End Journeys', () => {
       'aria-live',
       'polite'
     );
+    await expect(page.getByTestId('voice-input-btn')).toBeVisible();
+    await expect(page.getByTestId('voice-output-btn').first()).toBeVisible();
 
     await page.getByTestId('ai-prompt-input').fill('Zero-smoke cooking swaps');
     await page.getByTestId('send-prompt-btn').click();

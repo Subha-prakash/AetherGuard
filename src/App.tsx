@@ -91,6 +91,67 @@ function ConsentBanner({ onDecline, onAccept }: { onDecline: () => void; onAccep
   );
 }
 
+function EmergencySmogBanner({ aqiData }: { aqiData: LiveAqiData }) {
+  return (
+    <div
+      role="alert"
+      data-testid="emergency-smog-banner"
+      className="bg-error-container text-on-error-container px-margin-mobile md:px-gutter lg:px-margin py-2.5 border-b border-error/20"
+    >
+      <div className="max-w-7xl mx-auto flex items-center gap-2 text-xs font-semibold">
+        <span
+          className="material-symbols-outlined text-[18px] text-error shrink-0"
+          aria-hidden="true"
+        >
+          warning
+        </span>
+        <span>
+          Winter Inversion Advisory: AQI {aqiData.aqi} in {aqiData.neighborhoodName} (
+          {aqiData.smogContext}). Keep windows sealed until {aqiData.goldenWindow}.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function MobileNavBar({
+  activeTab,
+  onSelectTab,
+}: {
+  activeTab: ActiveTab;
+  onSelectTab: (tab: ActiveTab) => void;
+}) {
+  return (
+    <nav
+      aria-label="Mobile Navigation"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-xl border-t border-outline-variant/60 shadow-[0_-2px_12px_rgba(0,0,0,0.05)]"
+    >
+      <div className="max-w-md mx-auto flex items-center justify-around h-16 px-1">
+        {MOBILE_NAV.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`mobile-nav-${item.id}`}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => onSelectTab(item.id)}
+              className={`flex flex-col items-center justify-center min-w-[64px] min-h-[44px] gap-0.5 rounded-lg transition-colors ${
+                isActive ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="text-[10px] font-semibold">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
 interface ActiveViewProps {
   activeTab: ActiveTab;
   aqiData: LiveAqiData | null;
@@ -143,24 +204,13 @@ function ActiveTabView(props: ActiveViewProps) {
   }
 }
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('command-dashboard');
-  const [emergencyAlertEnabled, setEmergencyAlertEnabled] = useState(true);
-  const [pendingAdvisorPrompt, setPendingAdvisorPrompt] = useState<string | null>(null);
+function useHouseholdActions(aqiValue: number) {
   const [completedRoutineIds, setCompletedRoutineIds] = useState<Set<string>>(
     () => new Set(BASE_ROUTINE_ACTIONS.slice(0, 3).map((a) => a.id))
   );
   const [acceptedSwaps, setAcceptedSwaps] = useState<AcceptedSwapItem[]>([]);
 
-  const aqi = useAirQuality();
-  const { profile, updateProfile, consentStatus, grantConsent, declineConsent } = useLocalProfile();
-
-  const handleAskAdvisor = useCallback((prompt: string) => {
-    setPendingAdvisorPrompt(prompt);
-    setActiveTab('ai-smog-advisor');
-  }, []);
-
-  const handleToggleRoutineAction = useCallback((id: string) => {
+  const toggleRoutineAction = useCallback((id: string) => {
     setCompletedRoutineIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -169,7 +219,7 @@ export default function App() {
     });
   }, []);
 
-  const handleToggleAcceptSwap = useCallback((swap: AcceptedSwapItem) => {
+  const toggleAcceptSwap = useCallback((swap: AcceptedSwapItem) => {
     setAcceptedSwaps((prev) =>
       prev.some((i) => i.id === swap.id) ? prev.filter((i) => i.id !== swap.id) : [...prev, swap]
     );
@@ -177,12 +227,56 @@ export default function App() {
 
   const acceptedSwapIds = useMemo(() => new Set(acceptedSwaps.map((s) => s.id)), [acceptedSwaps]);
   const impactSummary = useMemo(
-    () => calculateCumulativeImpact(completedRoutineIds, acceptedSwaps, aqi.data?.aqi ?? 168),
-    [completedRoutineIds, acceptedSwaps, aqi.data?.aqi]
+    () => calculateCumulativeImpact(completedRoutineIds, acceptedSwaps, aqiValue),
+    [completedRoutineIds, acceptedSwaps, aqiValue]
   );
 
+  return {
+    completedRoutineIds,
+    toggleRoutineAction,
+    acceptedSwapIds,
+    toggleAcceptSwap,
+    impactSummary,
+  };
+}
+
+function AppAlerts({
+  consentStatus,
+  onDecline,
+  onAccept,
+  emergencyAlertEnabled,
+  aqiData,
+}: {
+  consentStatus: 'pending' | 'granted' | 'declined';
+  onDecline: () => void;
+  onAccept: () => void;
+  emergencyAlertEnabled: boolean;
+  aqiData: LiveAqiData | null;
+}) {
   const showSmogBanner =
-    emergencyAlertEnabled && (aqi.data?.aqi ?? 0) >= AQI_THRESHOLDS.EMERGENCY_ALERT_MIN;
+    emergencyAlertEnabled && (aqiData?.aqi ?? 0) >= AQI_THRESHOLDS.EMERGENCY_ALERT_MIN;
+
+  return (
+    <>
+      {consentStatus === 'pending' && <ConsentBanner onDecline={onDecline} onAccept={onAccept} />}
+      {showSmogBanner && aqiData && <EmergencySmogBanner aqiData={aqiData} />}
+    </>
+  );
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('command-dashboard');
+  const [emergencyAlertEnabled, setEmergencyAlertEnabled] = useState(true);
+  const [pendingAdvisorPrompt, setPendingAdvisorPrompt] = useState<string | null>(null);
+
+  const aqi = useAirQuality();
+  const { profile, updateProfile, consentStatus, grantConsent, declineConsent } = useLocalProfile();
+  const actions = useHouseholdActions(aqi.data?.aqi ?? 168);
+
+  const handleAskAdvisor = useCallback((prompt: string) => {
+    setPendingAdvisorPrompt(prompt);
+    setActiveTab('ai-smog-advisor');
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
@@ -192,7 +286,6 @@ export default function App() {
       >
         Skip to main content
       </a>
-
       <TopStatusBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -205,32 +298,13 @@ export default function App() {
         fuzzEnabled={aqi.fuzzEnabled}
         onToggleFuzz={() => aqi.setFuzzEnabled((v) => !v)}
       />
-
-      {consentStatus === 'pending' && (
-        <ConsentBanner onDecline={declineConsent} onAccept={grantConsent} />
-      )}
-
-      {showSmogBanner && aqi.data && (
-        <div
-          role="alert"
-          data-testid="emergency-smog-banner"
-          className="bg-error-container text-on-error-container px-margin-mobile md:px-gutter lg:px-margin py-2.5 border-b border-error/20"
-        >
-          <div className="max-w-7xl mx-auto flex items-center gap-2 text-xs font-semibold">
-            <span
-              className="material-symbols-outlined text-[18px] text-error shrink-0"
-              aria-hidden="true"
-            >
-              warning
-            </span>
-            <span>
-              Winter Inversion Advisory: AQI {aqi.data.aqi} in {aqi.data.neighborhoodName} (
-              {aqi.data.smogContext}). Keep windows sealed until {aqi.data.goldenWindow}.
-            </span>
-          </div>
-        </div>
-      )}
-
+      <AppAlerts
+        consentStatus={consentStatus}
+        onDecline={declineConsent}
+        onAccept={grantConsent}
+        emergencyAlertEnabled={emergencyAlertEnabled}
+        aqiData={aqi.data}
+      />
       <main
         id="main-content"
         tabIndex={-1}
@@ -245,47 +319,20 @@ export default function App() {
               onRefresh={() => void aqi.refresh()}
               onNavigateTab={setActiveTab}
               onAskAdvisor={handleAskAdvisor}
-              completedRoutineIds={completedRoutineIds}
-              onToggleRoutineAction={handleToggleRoutineAction}
-              impactSummary={impactSummary}
+              completedRoutineIds={actions.completedRoutineIds}
+              onToggleRoutineAction={actions.toggleRoutineAction}
+              impactSummary={actions.impactSummary}
               profile={profile}
               onUpdateProfile={updateProfile}
               pendingAdvisorPrompt={pendingAdvisorPrompt}
               onClearInitialPrompt={() => setPendingAdvisorPrompt(null)}
-              acceptedSwapIds={acceptedSwapIds}
-              onToggleAcceptSwap={handleToggleAcceptSwap}
+              acceptedSwapIds={actions.acceptedSwapIds}
+              onToggleAcceptSwap={actions.toggleAcceptSwap}
             />
           </Suspense>
         </ErrorBoundary>
       </main>
-
-      <nav
-        aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-xl border-t border-outline-variant/60 shadow-[0_-2px_12px_rgba(0,0,0,0.05)]"
-      >
-        <div className="max-w-md mx-auto flex items-center justify-around h-16 px-1">
-          {MOBILE_NAV.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={`mobile-nav-${item.id}`}
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center min-w-[64px] min-h-[44px] gap-0.5 rounded-lg transition-colors ${
-                  isActive ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span className="text-[10px] font-semibold">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <MobileNavBar activeTab={activeTab} onSelectTab={setActiveTab} />
     </div>
   );
 }

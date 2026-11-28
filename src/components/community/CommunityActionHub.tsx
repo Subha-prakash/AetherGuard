@@ -71,6 +71,91 @@ function computeCommunityTotals(loggedSwapIds: readonly string[], pledged: boole
   };
 }
 
+function SwapLoggerCard({
+  selectedSwapId,
+  onSelect,
+  onLog,
+}: {
+  selectedSwapId: string;
+  onSelect: (id: string) => void;
+  onLog: () => void;
+}) {
+  return (
+    <section
+      aria-label="Log a Sustainable Swap"
+      className="bg-surface-container-lowest rounded-2xl p-space-md border border-outline-variant/50 shadow-sm flex flex-col gap-3"
+    >
+      <h2 className="font-display font-bold text-base text-on-surface flex items-center gap-2">
+        <span className="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">
+          add_circle
+        </span>
+        Log a Sustainable Swap
+      </h2>
+      <label
+        htmlFor="community-swap-select"
+        className="text-xs font-semibold text-on-surface-variant"
+      >
+        Choose a verified winter smog reduction action
+      </label>
+      <select
+        id="community-swap-select"
+        data-testid="community-swap-select"
+        value={selectedSwapId}
+        onChange={(e) => onSelect(e.target.value)}
+        className="min-h-[44px] px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-semibold text-on-surface"
+      >
+        {COMMUNITY_SWAPS.map((swap) => (
+          <option key={swap.id} value={swap.id}>
+            {swap.label}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        data-testid="log-community-swap-btn"
+        onClick={onLog}
+        className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors"
+      >
+        Log Swap &amp; Update Neighborhood Impact
+      </button>
+    </section>
+  );
+}
+
+function MutualPledgeCard({ pledged, onToggle }: { pledged: boolean; onToggle: () => void }) {
+  return (
+    <section className="bg-surface-container-high rounded-2xl p-space-md flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display font-bold text-base text-on-surface flex items-center gap-2">
+          <span className="material-symbols-outlined text-tertiary text-[22px]" aria-hidden="true">
+            energy_savings_leaf
+          </span>
+          Winter Inversion Mutual Pledge
+        </h2>
+        <span className="text-xs text-tertiary font-bold tabular-nums">
+          {pledged ? '1,895' : '1,894'} Pledged
+        </span>
+      </div>
+      <p className="text-xs text-on-surface-variant leading-relaxed">
+        Commit to zero wood-burning and switching morning car trips to Electric Line 8 during
+        temperature inversion advisories.
+      </p>
+      <button
+        type="button"
+        data-testid="pledge-toggle-btn"
+        aria-pressed={pledged}
+        onClick={onToggle}
+        className={`min-h-[44px] px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${pledged ? 'bg-tertiary-container text-on-tertiary' : 'bg-tertiary text-on-tertiary'}`}
+      >
+        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+          handshake
+        </span>
+        <span>{pledged ? 'Pledge Active' : 'Join Community Pledge'}</span>
+      </button>
+    </section>
+  );
+}
+
 /**
  * Community Action Hub allowing households to log sustainable swaps that immediately
  * update both personal and neighborhood cumulative air quality metrics.
@@ -81,7 +166,6 @@ export const CommunityActionHub = memo(function CommunityActionHub() {
   const [pledged, setPledged] = useState(false);
 
   const totals = computeCommunityTotals(loggedSwapIds, pledged);
-
   const handleLogSwap = useCallback(() => {
     setLoggedSwapIds((prev) => (prev.includes(selectedSwapId) ? prev : [selectedSwapId, ...prev]));
   }, [selectedSwapId]);
@@ -90,82 +174,13 @@ export const CommunityActionHub = memo(function CommunityActionHub() {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter" data-testid="community-action-hub">
       <div className="lg:col-span-5 flex flex-col gap-space-md">
         <CollectiveImpactBanner {...totals} />
-
-        <section
-          aria-label="Log a Sustainable Swap"
-          className="bg-surface-container-lowest rounded-2xl p-space-md border border-outline-variant/50 shadow-sm flex flex-col gap-3"
-        >
-          <h2 className="font-display font-bold text-base text-on-surface flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">
-              add_circle
-            </span>
-            Log a Sustainable Swap
-          </h2>
-          <label
-            htmlFor="community-swap-select"
-            className="text-xs font-semibold text-on-surface-variant"
-          >
-            Choose a verified winter smog reduction action
-          </label>
-          <select
-            id="community-swap-select"
-            data-testid="community-swap-select"
-            value={selectedSwapId}
-            onChange={(e) => setSelectedSwapId(e.target.value)}
-            className="min-h-[44px] px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-semibold text-on-surface"
-          >
-            {COMMUNITY_SWAPS.map((swap) => (
-              <option key={swap.id} value={swap.id}>
-                {swap.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            data-testid="log-community-swap-btn"
-            onClick={handleLogSwap}
-            className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors"
-          >
-            Log Swap &amp; Update Neighborhood Impact
-          </button>
-        </section>
-
-        <section className="bg-surface-container-high rounded-2xl p-space-md flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display font-bold text-base text-on-surface flex items-center gap-2">
-              <span
-                className="material-symbols-outlined text-tertiary text-[22px]"
-                aria-hidden="true"
-              >
-                energy_savings_leaf
-              </span>
-              Winter Inversion Mutual Pledge
-            </h2>
-            <span className="text-xs text-tertiary font-bold tabular-nums">
-              {pledged ? '1,895' : '1,894'} Pledged
-            </span>
-          </div>
-          <p className="text-xs text-on-surface-variant leading-relaxed">
-            Commit to zero wood-burning and switching morning car trips to Electric Line 8 during
-            temperature inversion advisories.
-          </p>
-          <button
-            type="button"
-            data-testid="pledge-toggle-btn"
-            aria-pressed={pledged}
-            onClick={() => setPledged((p) => !p)}
-            className={`min-h-[44px] px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
-              pledged ? 'bg-tertiary-container text-on-tertiary' : 'bg-tertiary text-on-tertiary'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              handshake
-            </span>
-            <span>{pledged ? 'Pledge Active' : 'Join Community Pledge'}</span>
-          </button>
-        </section>
+        <SwapLoggerCard
+          selectedSwapId={selectedSwapId}
+          onSelect={setSelectedSwapId}
+          onLog={handleLogSwap}
+        />
+        <MutualPledgeCard pledged={pledged} onToggle={() => setPledged((p) => !p)} />
       </div>
-
       <CleanSwapsDirectory />
     </div>
   );

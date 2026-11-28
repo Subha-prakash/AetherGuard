@@ -69,6 +69,120 @@ const CATEGORIES: { id: DirectoryCategory; label: string; icon: string }[] = [
   { id: 'workshops', label: 'DIY Workshops', icon: 'build' },
 ];
 
+function DirectoryItemCard({ item }: { item: DirectoryItem }) {
+  return (
+    <article className="bg-surface-container-lowest rounded-2xl p-space-md border border-outline-variant/50 shadow-sm flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="px-2.5 py-1 rounded-full bg-tertiary-container text-on-tertiary text-[11px] font-bold">
+          {item.badge}
+        </span>
+        <span className="text-xs text-on-surface-variant font-medium">{item.distance}</span>
+      </div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display font-bold text-base text-on-surface">{item.title}</h3>
+          <p className="text-xs text-on-surface-variant mt-0.5">{item.subtitle}</p>
+        </div>
+        <div className="text-right shrink-0">
+          <span className="text-sm font-bold text-tertiary tabular-nums block">
+            {item.metricTitle}
+          </span>
+          <span className="text-[11px] text-on-surface-variant">{item.metricSub}</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {item.tags.map((tag) => (
+          <span
+            key={tag}
+            className="px-2.5 py-1 rounded-md bg-surface-container text-on-surface-variant text-[11px] font-medium"
+          >
+            {tag}
+          </span>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function DirectorySearchBar({
+  searchQuery,
+  onChange,
+}: {
+  searchQuery: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative">
+      <label htmlFor="directory-search" className="visually-hidden">
+        Search clean air shelters, transit, and workshops
+      </label>
+      <span
+        className="material-symbols-outlined text-[20px] text-outline absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+        aria-hidden="true"
+      >
+        search
+      </span>
+      <input
+        id="directory-search"
+        data-testid="directory-search-bar"
+        type="text"
+        value={searchQuery}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search shelters, heat pumps, bus lines, workshops..."
+        className="w-full min-h-[44px] pl-10 pr-12 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-sm text-on-surface placeholder:text-on-surface-variant"
+      />
+      {searchQuery && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          aria-label="Clear directory search"
+          className="min-h-[44px] min-w-[44px] absolute right-0 top-0 flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+            close
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function DirectoryCategoryTabs({
+  activeCategory,
+  onSelect,
+}: {
+  activeCategory: DirectoryCategory;
+  onSelect: (category: DirectoryCategory) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Directory Categories"
+      className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+    >
+      {CATEGORIES.map((cat) => {
+        const isSelected = activeCategory === cat.id;
+        return (
+          <button
+            key={cat.id}
+            type="button"
+            role="tab"
+            data-testid={`filter-chip-${cat.id}`}
+            aria-selected={isSelected}
+            onClick={() => onSelect(cat.id)}
+            className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors ${isSelected ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-lowest text-on-surface-variant hover:text-on-surface border border-outline-variant/40'}`}
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              {cat.icon}
+            </span>
+            <span>{cat.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Searchable and category-filterable directory of verified local clean-air resources.
  */
@@ -105,105 +219,11 @@ export const CleanSwapsDirectory = memo(function CleanSwapsDirectory() {
           Community-vetted clean-air shelters, non-polluting routes, and clean heating resources.
         </p>
       </div>
-
-      <div className="relative">
-        <label htmlFor="directory-search" className="visually-hidden">
-          Search clean air shelters, transit, and workshops
-        </label>
-        <span
-          className="material-symbols-outlined text-[20px] text-outline absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-          aria-hidden="true"
-        >
-          search
-        </span>
-        <input
-          id="directory-search"
-          data-testid="directory-search-bar"
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search shelters, heat pumps, bus lines, workshops..."
-          className="w-full min-h-[44px] pl-10 pr-12 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-sm text-on-surface placeholder:text-on-surface-variant"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            aria-label="Clear directory search"
-            className="min-h-[44px] min-w-[44px] absolute right-0 top-0 flex items-center justify-center text-on-surface-variant hover:text-on-surface"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              close
-            </span>
-          </button>
-        )}
-      </div>
-
-      <div
-        role="tablist"
-        aria-label="Directory Categories"
-        className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
-      >
-        {CATEGORIES.map((cat) => {
-          const isSelected = activeCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              role="tab"
-              data-testid={`filter-chip-${cat.id}`}
-              aria-selected={isSelected}
-              onClick={() => setActiveCategory(cat.id)}
-              className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors ${
-                isSelected
-                  ? 'bg-primary text-on-primary shadow-sm'
-                  : 'bg-surface-container-lowest text-on-surface-variant hover:text-on-surface border border-outline-variant/40'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                {cat.icon}
-              </span>
-              <span>{cat.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
+      <DirectorySearchBar searchQuery={searchQuery} onChange={setSearchQuery} />
+      <DirectoryCategoryTabs activeCategory={activeCategory} onSelect={setActiveCategory} />
       <div className="flex flex-col gap-space-sm" data-testid="directory-card-list">
         {filteredItems.map((item) => (
-          <article
-            key={item.id}
-            className="bg-surface-container-lowest rounded-2xl p-space-md border border-outline-variant/50 shadow-sm flex flex-col gap-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-tertiary-container text-on-tertiary text-[11px] font-bold">
-                {item.badge}
-              </span>
-              <span className="text-xs text-on-surface-variant font-medium">{item.distance}</span>
-            </div>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-display font-bold text-base text-on-surface">{item.title}</h3>
-                <p className="text-xs text-on-surface-variant mt-0.5">{item.subtitle}</p>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-sm font-bold text-tertiary tabular-nums block">
-                  {item.metricTitle}
-                </span>
-                <span className="text-[11px] text-on-surface-variant">{item.metricSub}</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {item.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-2.5 py-1 rounded-md bg-surface-container text-on-surface-variant text-[11px] font-medium"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </article>
+          <DirectoryItemCard key={item.id} item={item} />
         ))}
       </div>
     </section>

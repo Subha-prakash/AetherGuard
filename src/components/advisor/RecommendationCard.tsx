@@ -1,6 +1,7 @@
 import { memo } from 'react';
-import type { AdvisorConversationItem } from '../../types/aetherguard';
+import type { AdvisorConversationItem, AdvisorRecommendation } from '../../types/aetherguard';
 import type { AcceptedSwapItem } from '../../utils/impactCalculator';
+import { VoiceOutputButton } from './VoiceControls';
 
 interface RecommendationCardProps {
   item: AdvisorConversationItem;
@@ -17,103 +18,26 @@ const SOURCE_LABELS: Record<'gemini' | 'local' | 'fallback', string> = {
   fallback: 'Calibrated Advisory',
 };
 
-function SpeakAdviceButton({
-  isTtsSupported,
-  isSpeakingThis,
-  onClick,
+function StatTile({
+  label,
+  value,
+  tone = 'text-on-surface',
 }: {
-  isTtsSupported: boolean;
-  isSpeakingThis: boolean;
-  onClick: () => void;
+  label: string;
+  value: string;
+  tone?: string;
 }) {
-  const btnStyle = isSpeakingThis
-    ? 'bg-secondary text-on-secondary'
-    : 'bg-surface-container text-on-surface hover:bg-surface-container-high';
-
   return (
-    <button
-      type="button"
-      data-testid="voice-output-btn"
-      disabled={!isTtsSupported}
-      aria-label={isSpeakingThis ? 'Stop reading recommendation' : 'Read recommendation aloud'}
-      aria-pressed={isSpeakingThis}
-      title={
-        isTtsSupported
-          ? 'Read recommendation aloud'
-          : 'Text-to-Speech is not supported in this browser'
-      }
-      onClick={onClick}
-      className={`min-h-[44px] min-w-[44px] px-3 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors disabled:opacity-50 ${btnStyle}`}
-    >
-      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-        {isSpeakingThis ? 'stop_circle' : 'volume_up'}
-      </span>
-      <span>{isSpeakingThis ? 'Stop Reading' : 'Read Advice Aloud'}</span>
-    </button>
+    <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
+      <span className="block text-[11px] text-on-surface-variant font-medium">{label}</span>
+      <span className={`text-sm font-bold tabular-nums ${tone}`}>{value}</span>
+    </div>
   );
 }
 
-/**
- * Structured Current Habit vs. Low-Emission Alternative card with physiological breakdown
- * and Web Speech read-aloud control.
- */
-export const RecommendationCard = memo(function RecommendationCard({
-  item,
-  isAdopted,
-  onToggleAcceptSwap,
-  isTtsSupported,
-  isSpeakingThis,
-  onToggleSpeak,
-}: RecommendationCardProps) {
-  const { recommendation: rec } = item;
-
+function HabitComparisonGrid({ rec }: { rec: AdvisorRecommendation }) {
   return (
-    <article
-      data-testid="advisor-comparison-card"
-      className="bg-surface-container-lowest rounded-2xl p-space-md sm:p-space-lg border border-outline-variant/50 shadow-sm flex flex-col gap-space-md"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-            Scenario · {item.timestamp} {item.cached ? '· Cached' : ''}
-          </span>
-          <h3 className="font-display font-bold text-base text-on-surface">{item.prompt}</h3>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant text-xs font-bold">
-            {SOURCE_LABELS[item.source]}
-          </span>
-          <SpeakAdviceButton
-            isTtsSupported={isTtsSupported}
-            isSpeakingThis={isSpeakingThis}
-            onClick={() => onToggleSpeak(item)}
-          />
-          <button
-            type="button"
-            data-testid={`adopt-swap-${item.id}`}
-            aria-pressed={isAdopted}
-            onClick={() =>
-              onToggleAcceptSwap({
-                id: item.id,
-                title: item.prompt,
-                exposureSavedUgM3: rec.exposureSavedUgM3,
-                emissionsAvoidedKg: rec.emissionsAvoidedKg,
-              })
-            }
-            className={`min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors ${
-              isAdopted
-                ? 'bg-tertiary text-on-tertiary'
-                : 'bg-surface-container text-primary hover:bg-surface-container-high'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              {isAdopted ? 'check_circle' : 'add_task'}
-            </span>
-            <span>{isAdopted ? 'Adopted' : 'Adopt Swap'}</span>
-          </button>
-        </div>
-      </div>
-
+    <>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-xs font-bold text-error">
@@ -127,7 +51,6 @@ export const RecommendationCard = memo(function RecommendationCard({
           </div>
           <p className="text-sm text-on-surface leading-snug">{rec.currentHabit}</p>
         </div>
-
         <div className="p-3.5 rounded-xl bg-surface-container border-2 border-primary-container/60 flex flex-col gap-2">
           <div className="flex items-center justify-between text-xs font-bold text-primary">
             <span className="flex items-center gap-1">
@@ -160,6 +83,72 @@ export const RecommendationCard = memo(function RecommendationCard({
         <StatTile label="Cost Tier" value={rec.costTier} />
         <StatTile label="Effort Level" value={rec.effortLevel} />
       </div>
+    </>
+  );
+}
+
+/**
+ * Structured Current Habit vs. Low-Emission Alternative card with physiological breakdown
+ * and WCAG 1.4.2 user-initiated Web Speech read-aloud control.
+ */
+export const RecommendationCard = memo(function RecommendationCard({
+  item,
+  isAdopted,
+  onToggleAcceptSwap,
+  isTtsSupported,
+  isSpeakingThis,
+  onToggleSpeak,
+}: RecommendationCardProps) {
+  const { recommendation: rec } = item;
+
+  return (
+    <article
+      data-testid="advisor-comparison-card"
+      className="bg-surface-container-lowest rounded-2xl p-space-md sm:p-space-lg border border-outline-variant/50 shadow-sm flex flex-col gap-space-md"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+            Scenario · {item.timestamp} {item.cached ? '· Cached' : ''}
+          </span>
+          <h3 className="font-display font-bold text-base text-on-surface">{item.prompt}</h3>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant text-xs font-bold">
+            {SOURCE_LABELS[item.source]}
+          </span>
+          <VoiceOutputButton
+            isSupported={isTtsSupported}
+            isSpeakingThis={isSpeakingThis}
+            onClick={() => onToggleSpeak(item)}
+          />
+          <button
+            type="button"
+            data-testid={`adopt-swap-${item.id}`}
+            aria-pressed={isAdopted}
+            onClick={() =>
+              onToggleAcceptSwap({
+                id: item.id,
+                title: item.prompt,
+                exposureSavedUgM3: rec.exposureSavedUgM3,
+                emissionsAvoidedKg: rec.emissionsAvoidedKg,
+              })
+            }
+            className={`min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors ${
+              isAdopted
+                ? 'bg-tertiary text-on-tertiary'
+                : 'bg-surface-container text-primary hover:bg-surface-container-high'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              {isAdopted ? 'check_circle' : 'add_task'}
+            </span>
+            <span>{isAdopted ? 'Adopted' : 'Adopt Swap'}</span>
+          </button>
+        </div>
+      </div>
+
+      <HabitComparisonGrid rec={rec} />
 
       <details className="group rounded-xl bg-surface-container-low">
         <summary className="min-h-[44px] px-3.5 py-2.5 flex items-center justify-between cursor-pointer text-xs font-bold text-on-surface select-none">
@@ -183,20 +172,3 @@ export const RecommendationCard = memo(function RecommendationCard({
     </article>
   );
 });
-
-function StatTile({
-  label,
-  value,
-  tone = 'text-on-surface',
-}: {
-  label: string;
-  value: string;
-  tone?: string;
-}) {
-  return (
-    <div className="p-2.5 rounded-lg bg-surface-container-low text-center">
-      <span className="block text-[11px] text-on-surface-variant font-medium">{label}</span>
-      <span className={`text-sm font-bold tabular-nums ${tone}`}>{value}</span>
-    </div>
-  );
-}

@@ -17,6 +17,65 @@ interface HyperlocalDashboardProps {
   impactSummary: CumulativeImpactSummary;
 }
 
+function DashboardSkeleton() {
+  return (
+    <div
+      className="grid grid-cols-1 lg:grid-cols-12 gap-gutter"
+      data-testid="dashboard-skeleton"
+      aria-busy="true"
+      aria-label="Loading air quality telemetry"
+    >
+      <div className="lg:col-span-7 bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/40 min-h-[380px] animate-pulse" />
+      <div className="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/40 min-h-[380px] animate-pulse" />
+    </div>
+  );
+}
+
+function AtmosphericBriefBanner({ aqiData }: { aqiData: LiveAqiData }) {
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  return (
+    <div className="bg-primary-container text-on-primary rounded-xl p-space-md flex flex-col gap-2.5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <span
+            className="material-symbols-outlined text-[18px] text-on-primary-container"
+            aria-hidden="true"
+          >
+            auto_awesome
+          </span>
+          <span className="text-xs font-bold tracking-wide">GenAI Atmospheric Brief</span>
+        </div>
+        <span className="px-2.5 py-0.5 rounded-full bg-surface-container-lowest/20 text-on-primary text-[11px] font-semibold">
+          {aqiData.smogContext}
+        </span>
+      </div>
+      <p className="text-sm text-on-primary leading-relaxed">
+        Layer trapping particulate matter until{' '}
+        <strong className="text-on-primary-container">{aqiData.inversionLiftTime}</strong> in{' '}
+        {aqiData.neighborhoodName}. Recommended: sealed indoor filtration until{' '}
+        <strong className="text-on-primary-container">{aqiData.goldenWindow}</strong>.
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span className="text-[11px] text-on-primary/85 tabular-nums">
+          Updated {aqiData.updatedAt} · Local Sounding Model
+        </span>
+        <button
+          type="button"
+          data-testid="audio-brief-btn"
+          aria-pressed={audioPlaying}
+          onClick={() => setAudioPlaying((p) => !p)}
+          className="min-h-[44px] px-3.5 rounded-lg bg-surface-container-lowest text-primary text-xs font-bold flex items-center gap-1.5"
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+            {audioPlaying ? 'graphic_eq' : 'volume_up'}
+          </span>
+          <span>{audioPlaying ? 'Playing Brief...' : 'Audio Brief'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Main hyperlocal air quality command dashboard composing live diagnostics, forecast,
  * interactive daily impact simulator, and scheduled routine timeline.
@@ -31,21 +90,7 @@ export const HyperlocalDashboard = memo(function HyperlocalDashboard({
   onToggleRoutineAction,
   impactSummary,
 }: HyperlocalDashboardProps) {
-  const [audioPlaying, setAudioPlaying] = useState(false);
-
-  if (loading || !aqiData) {
-    return (
-      <div
-        className="grid grid-cols-1 lg:grid-cols-12 gap-gutter"
-        data-testid="dashboard-skeleton"
-        aria-busy="true"
-        aria-label="Loading air quality telemetry"
-      >
-        <div className="lg:col-span-7 bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/40 min-h-[380px] animate-pulse" />
-        <div className="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/40 min-h-[380px] animate-pulse" />
-      </div>
-    );
-  }
+  if (loading || !aqiData) return <DashboardSkeleton />;
 
   return (
     <div
@@ -64,47 +109,8 @@ export const HyperlocalDashboard = memo(function HyperlocalDashboard({
             goldenWindow={aqiData.goldenWindow}
             forecast24h={aqiData.forecast24h}
           />
-          <div className="bg-primary-container text-on-primary rounded-xl p-space-md flex flex-col gap-2.5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="material-symbols-outlined text-[18px] text-on-primary-container"
-                  aria-hidden="true"
-                >
-                  auto_awesome
-                </span>
-                <span className="text-xs font-bold tracking-wide">GenAI Atmospheric Brief</span>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-surface-container-lowest/20 text-on-primary text-[11px] font-semibold">
-                {aqiData.smogContext}
-              </span>
-            </div>
-            <p className="text-sm text-on-primary leading-relaxed">
-              Layer trapping particulate matter until{' '}
-              <strong className="text-on-primary-container">{aqiData.inversionLiftTime}</strong> in{' '}
-              {aqiData.neighborhoodName}. Recommended: sealed indoor filtration until{' '}
-              <strong className="text-on-primary-container">{aqiData.goldenWindow}</strong>.
-            </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-on-primary/85 tabular-nums">
-                Updated {aqiData.updatedAt} · Local Sounding Model
-              </span>
-              <button
-                type="button"
-                data-testid="audio-brief-btn"
-                aria-pressed={audioPlaying}
-                onClick={() => setAudioPlaying((p) => !p)}
-                className="min-h-[44px] px-3.5 rounded-lg bg-surface-container-lowest text-primary text-xs font-bold flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  {audioPlaying ? 'graphic_eq' : 'volume_up'}
-                </span>
-                <span>{audioPlaying ? 'Playing Brief...' : 'Audio Brief'}</span>
-              </button>
-            </div>
-          </div>
+          <AtmosphericBriefBanner aqiData={aqiData} />
         </section>
-
         <ImpactSimulatorCard impactSummary={impactSummary} />
       </div>
 
@@ -114,7 +120,6 @@ export const HyperlocalDashboard = memo(function HyperlocalDashboard({
           onToggleRoutineAction={onToggleRoutineAction}
           onNavigateTab={onNavigateTab}
         />
-
         <button
           type="button"
           data-testid="ask-ai-launcher-btn"
