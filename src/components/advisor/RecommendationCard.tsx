@@ -6,15 +6,64 @@ interface RecommendationCardProps {
   item: AdvisorConversationItem;
   isAdopted: boolean;
   onToggleAcceptSwap: (swap: AcceptedSwapItem) => void;
+  isTtsSupported: boolean;
+  isSpeakingThis: boolean;
+  onToggleSpeak: (item: AdvisorConversationItem) => void;
+}
+
+const SOURCE_LABELS: Record<'gemini' | 'local' | 'fallback', string> = {
+  gemini: 'Gemini 2.5 Flash',
+  local: 'Local LLM',
+  fallback: 'Calibrated Advisory',
+};
+
+function SpeakAdviceButton({
+  isTtsSupported,
+  isSpeakingThis,
+  onClick,
+}: {
+  isTtsSupported: boolean;
+  isSpeakingThis: boolean;
+  onClick: () => void;
+}) {
+  const btnStyle = isSpeakingThis
+    ? 'bg-secondary text-on-secondary'
+    : 'bg-surface-container text-on-surface hover:bg-surface-container-high';
+
+  return (
+    <button
+      type="button"
+      data-testid="voice-output-btn"
+      disabled={!isTtsSupported}
+      aria-label={isSpeakingThis ? 'Stop reading recommendation' : 'Read recommendation aloud'}
+      aria-pressed={isSpeakingThis}
+      title={
+        isTtsSupported
+          ? 'Read recommendation aloud'
+          : 'Text-to-Speech is not supported in this browser'
+      }
+      onClick={onClick}
+      className={`min-h-[44px] min-w-[44px] px-3 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors disabled:opacity-50 ${btnStyle}`}
+    >
+      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+        {isSpeakingThis ? 'stop_circle' : 'volume_up'}
+      </span>
+      <span>{isSpeakingThis ? 'Stop Reading' : 'Read Advice Aloud'}</span>
+    </button>
+  );
 }
 
 /**
- * Structured Current Habit vs. Low-Emission Alternative card with physiological breakdown.
+ * Structured Current Habit vs. Low-Emission Alternative card with physiological breakdown
+ * and Web Speech read-aloud control.
  */
 export const RecommendationCard = memo(function RecommendationCard({
   item,
   isAdopted,
   onToggleAcceptSwap,
+  isTtsSupported,
+  isSpeakingThis,
+  onToggleSpeak,
 }: RecommendationCardProps) {
   const { recommendation: rec } = item;
 
@@ -30,10 +79,15 @@ export const RecommendationCard = memo(function RecommendationCard({
           </span>
           <h3 className="font-display font-bold text-base text-on-surface">{item.prompt}</h3>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant text-xs font-bold">
-            {item.source === 'gemini' ? 'Gemini 2.5 Flash' : 'Calibrated Advisory'}
+            {SOURCE_LABELS[item.source]}
           </span>
+          <SpeakAdviceButton
+            isTtsSupported={isTtsSupported}
+            isSpeakingThis={isSpeakingThis}
+            onClick={() => onToggleSpeak(item)}
+          />
           <button
             type="button"
             data-testid={`adopt-swap-${item.id}`}

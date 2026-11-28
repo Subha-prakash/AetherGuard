@@ -1,4 +1,5 @@
 import { FormEvent, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useSpeechAssistant } from '../../hooks/useSpeechAssistant';
 import type {
   AdvisorConversationItem,
   AdvisorRecommendation,
@@ -71,6 +72,10 @@ function sanitizeRecommendation(rec: AdvisorRecommendation): AdvisorRecommendati
   };
 }
 
+function buildSpeechSummary(rec: AdvisorRecommendation): string {
+  return `Recommended swap: ${rec.lowEmissionAlternative}. This saves ${rec.exposureSavedUgM3} micrograms per cubic meter of PM2.5 exposure. ${rec.physiologicalExplanation}`;
+}
+
 function HouseholdContextHeader({
   profile,
   aqiData,
@@ -130,8 +135,76 @@ function HouseholdContextHeader({
   );
 }
 
+function VoiceDictationButton({
+  isSupported,
+  isListening,
+  onStart,
+  onStop,
+}: {
+  isSupported: boolean;
+  isListening: boolean;
+  onStart: () => void;
+  onStop: () => void;
+}) {
+  const titleText = !isSupported
+    ? 'Voice dictation is not supported in this browser'
+    : isListening
+      ? 'Stop voice dictation'
+      : 'Dictate question';
+  const btnTone = isListening
+    ? 'bg-error text-on-error'
+    : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-high';
+
+  return (
+    <button
+      type="button"
+      data-testid="voice-input-btn"
+      disabled={!isSupported}
+      aria-label="Dictate air quality question"
+      aria-pressed={isListening}
+      title={titleText}
+      onClick={isListening ? onStop : onStart}
+      className={`min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center transition-colors disabled:opacity-40 ${btnTone}`}
+    >
+      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+        {isListening ? 'mic_off' : 'mic'}
+      </span>
+    </button>
+  );
+}
+
+function AutoSpeakToggle({
+  supported,
+  enabled,
+  onToggle,
+}: {
+  supported: boolean;
+  enabled: boolean;
+  onToggle: () => void;
+}) {
+  if (!supported) return null;
+  const tone = enabled
+    ? 'bg-primary text-on-primary'
+    : 'bg-surface-container text-on-surface-variant';
+  return (
+    <button
+      type="button"
+      data-testid="auto-speak-toggle"
+      aria-pressed={enabled}
+      onClick={onToggle}
+      className={`min-h-[44px] px-3 rounded-full text-xs font-semibold flex items-center gap-1 transition-colors ${tone}`}
+    >
+      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+        record_voice_over
+      </span>
+      <span>Auto-Speak</span>
+    </button>
+  );
+}
+
 /**
- * GenAI Smog & Lifestyle Advisor panel integrating Gemini structured JSON swaps.
+ * GenAI Smog & Lifestyle Advisor panel integrating Gemini / local LLM structured JSON swaps
+ * and browser-native Web Speech dictation & read-aloud accessibility.
  */
 export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
   profile,
@@ -143,11 +216,15 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
   onToggleAcceptSwap,
 }: GenAISmogAdvisorProps) {
   const [promptInput, setPromptInput] = useState('');
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [history, setHistory] = useState<AdvisorConversationItem[]>(INITIAL_HISTORY);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  const speech = useSpeechAssistant(useCallback((text: string) => setPromptInput(text), []));
+  const { isSpeaking, speakingId, speak, cancelSpeech } = speech;
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -157,6 +234,7 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
       if (!cleanPrompt) return;
 
       abortRef.current?.abort();
+      cancelSpeech();
       const controller = new AbortController();
       abortRef.current = controller;
 
@@ -167,7 +245,7 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
       try {
         const json = await postJson<{
           recommendation: AdvisorRecommendation;
-          source: 'gemini' | 'fallback';
+          source: 'gemini' | 'local' | 'fallback';
           cached?: boolean;
         }>(
           '/api/advisor',
@@ -175,26 +253,26 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
           { signal: controller.signal }
         );
 
-        setHistory((prev) => [
-          {
-            id: `adv-${Date.now()}`,
-            prompt: cleanPrompt,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            recommendation: sanitizeRecommendation(json.recommendation),
-            source: json.source,
-            cached: Boolean(json.cached),
-          },
-          ...prev,
-        ]);
+        const sanitized = sanitizeRecommendation(json.recommendation);
+        const newItem: AdvisorConversationItem = {
+          id: `adv-${Date.now()}`,
+          prompt: cleanPrompt,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          recommendation: sanitized,
+          source: json.source,
+          cached: Boolean(json.cached),
+        };
+        setHistory((prev) => [newItem, ...prev]);
+        if (autoSpeak) speak(buildSpeechSummary(sanitized), newItem.id);
       } catch (err) {
         if (!controller.signal.aborted) {
-          setErrorMsg(err instanceof Error ? err.message : 'Unable to reach Gemini Advisor.');
+          setErrorMsg(err instanceof Error ? err.message : 'Unable to reach AI Advisor.');
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [profile, aqiData]
+    [profile, aqiData, autoSpeak, cancelSpeech, speak]
   );
 
   useEffect(() => {
@@ -211,6 +289,17 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
     void submitPrompt(promptInput);
   };
 
+  const handleToggleSpeak = useCallback(
+    (item: AdvisorConversationItem) => {
+      if (isSpeaking && speakingId === item.id) {
+        cancelSpeech();
+        return;
+      }
+      speak(buildSpeechSummary(item.recommendation), item.id);
+    },
+    [isSpeaking, speakingId, cancelSpeech, speak]
+  );
+
   return (
     <div className="flex flex-col gap-space-lg" data-testid="genai-smog-advisor">
       <HouseholdContextHeader
@@ -224,27 +313,55 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
           aria-label="Ask GenAI Smog Advisor"
           className="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-space-md sm:p-space-lg border border-outline-variant/50 flex flex-col gap-space-md shadow-sm"
         >
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-full bg-tertiary-container text-on-tertiary flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                auto_awesome
-              </span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-full bg-tertiary-container text-on-tertiary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                  auto_awesome
+                </span>
+              </div>
+              <div>
+                <h2 className="font-display font-bold text-base text-on-surface">
+                  AetherGuard Copilot
+                </h2>
+                <p className="text-xs text-on-surface-variant">
+                  Structured Exposure Analysis · Voice Enabled
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-display font-bold text-base text-on-surface">
-                AetherGuard Copilot
-              </h2>
-              <p className="text-xs text-on-surface-variant">
-                Powered by Gemini 2.5 Flash · Structured Exposure Analysis
-              </p>
-            </div>
+            <AutoSpeakToggle
+              supported={speech.isTtsSupported}
+              enabled={autoSpeak}
+              onToggle={() => setAutoSpeak((v) => !v)}
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-            <label htmlFor="ai-prompt-input" className="text-xs font-semibold text-on-surface">
-              Ask about winter smog, heating, commuting, or indoor air
-            </label>
-            <div className="flex items-center gap-2 bg-surface-container-low p-1.5 rounded-xl border border-outline-variant/60">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="ai-prompt-input" className="text-xs font-semibold text-on-surface">
+                Ask about winter smog, heating, commuting, or indoor air
+              </label>
+              {speech.isListening && (
+                <span
+                  role="status"
+                  data-testid="voice-listening-badge"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full bg-error animate-pulse"
+                    aria-hidden="true"
+                  />
+                  Listening...
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 bg-surface-container-low p-1.5 rounded-xl border border-outline-variant/60">
+              <VoiceDictationButton
+                isSupported={speech.isSttSupported}
+                isListening={speech.isListening}
+                onStart={speech.startListening}
+                onStop={speech.stopListening}
+              />
               <input
                 id="ai-prompt-input"
                 data-testid="ai-prompt-input"
@@ -252,7 +369,7 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
                 value={promptInput}
                 onChange={(e) => setPromptInput(e.target.value)}
                 placeholder="e.g., Is it safe to run outside at 6 PM?"
-                className="flex-1 min-h-[44px] bg-transparent px-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
+                className="flex-1 min-h-[44px] bg-transparent px-2 text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
               />
               <button
                 type="submit"
@@ -267,6 +384,11 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
                 <span className="hidden sm:inline">Ask</span>
               </button>
             </div>
+            {speech.speechError && (
+              <p role="alert" className="text-xs text-error font-medium">
+                {speech.speechError}
+              </p>
+            )}
           </form>
 
           <div className="flex flex-col gap-2">
@@ -324,6 +446,9 @@ export const GenAISmogAdvisor = memo(function GenAISmogAdvisor({
               item={item}
               isAdopted={acceptedSwapIds.has(item.id)}
               onToggleAcceptSwap={onToggleAcceptSwap}
+              isTtsSupported={speech.isTtsSupported}
+              isSpeakingThis={isSpeaking && speakingId === item.id}
+              onToggleSpeak={handleToggleSpeak}
             />
           ))}
         </section>

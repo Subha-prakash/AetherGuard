@@ -62,6 +62,6 @@ export interface AdvisorConversationItem {
   prompt: string;
   timestamp: string;
   recommendation: AdvisorRecommendation;
-  source: 'gemini' | 'fallback';
+  source: 'gemini' | 'local' | 'fallback';
   cached?: boolean;
 }
